@@ -18,13 +18,13 @@ verification, setup, settings, and the native launch plan. Gameplay uses the
 
 keyboard. The adapter exposes only settings implemented by the native runtime.
 
-Run `Setup.cmd` from the project root to pack the pinned SDK, build the native
+Run `Setup.cmd` from the project root to build against the pinned SDK source, build the native
 
 game, and publish a self-contained Windows Companion under `Companion/`.
 
 Open `Play.cmd` afterward. Development build: `dotnet build -c Release` here,
 
-using .NET SDK 10 or newer after the local packages have been packed.
+using .NET SDK 10 or newer with the pinned Companion source present.
 
 `MICKEY_COMPANION_DATA` selects scratch preferences for tests. Automated page
 

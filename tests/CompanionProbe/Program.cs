@@ -31,9 +31,15 @@ var stdout=process.StandardOutput.ReadToEndAsync();var stderr=process.StandardEr
 using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(15));
 try{await process.WaitForExitAsync(timeout.Token);}catch{process.Kill(true);throw;}
 var log=await stdout+"\n"+await stderr;File.WriteAllText(Path.Combine(output,"engine.log"),log);
-var bmp=File.ReadAllBytes(Path.Combine(output,"title.bmp"));var offset=BitConverter.ToInt32(bmp,10);
-var nonzero=bmp.Skip(offset).Count(v=>v!=0);
-var passed=process.ExitCode==0&&nonzero>1000&&before==Hash(original)&&log.Contains("status=0")&&plan.Arguments.Contains("--mute");
-var receipt=JsonSerializer.Serialize(new{passed,process.ExitCode,originalFilesUnchanged=before==Hash(original),nonzeroPixelBytes=nonzero,plan.Arguments,plan.WorkingDirectory,dummyVideo=true,dummyAudio=true,scope="Actual Companion adapter settings and native launch plan; bounded title boot, no desktop interaction"},new JsonSerializerOptions{WriteIndented=true});
+var bmp=File.ReadAllBytes(Path.Combine(output,"title.bmp"));
+var offset=BitConverter.ToInt32(bmp,10);
+if(BitConverter.ToInt32(bmp,18)!=320 || BitConverter.ToInt32(bmp,22)!=200 ||
+   BitConverter.ToUInt16(bmp,28)!=32 || offset<54 || bmp.Length-offset!=320*200*4)
+    throw new InvalidDataException("Unexpected dimensions or format in native title capture.");
+// The reviewed shaded title's SDL bitmap, excluding the variable BMP header.
+var titlePixelHash=Convert.ToHexString(SHA256.HashData(bmp.AsSpan(offset))).ToLowerInvariant();
+var titleMatches=titlePixelHash=="e507f0029c6f2c679b012cd7c0a2381b70989b1eeddb26918478fcf247d2ca93";
+var passed=process.ExitCode==0&&titleMatches&&before==Hash(original)&&log.Contains("status=0")&&plan.Arguments.Contains("--mute");
+var receipt=JsonSerializer.Serialize(new{passed,process.ExitCode,originalFilesUnchanged=before==Hash(original),titleMatches,titlePixelHash,plan.Arguments,plan.WorkingDirectory,dummyVideo=true,dummyAudio=true,scope="Actual Companion settings and launch plan; bounded boot compared with the shaded title"},new JsonSerializerOptions{WriteIndented=true});
 File.WriteAllText(Path.Combine(output,"receipt.json"),receipt);Console.WriteLine(receipt);
 return passed?0:1;

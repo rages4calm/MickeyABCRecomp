@@ -28,12 +28,10 @@ try {
     $sdlRoot=Split-Path (Split-Path (Split-Path (Split-Path $sdlConfig -Parent) -Parent) -Parent) -Parent
     Copy-Item -LiteralPath (Join-Path $sdlRoot 'bin/SDL2.dll') -Destination $nativeDir -Force
     Get-ChildItem -LiteralPath ([IO.Path]::GetDirectoryName($clangTool)) -Filter '*.dll' | Where-Object {$_.Name -match '^(libc\+\+|libunwind|libwinpthread|libgcc|libstdc\+\+)'} | Copy-Item -Destination $nativeDir -Force
-    Write-Host '[6/7] Building your Companion launcher'
+    Write-Host '[6/7] Preparing your Companion launcher'
     if(!$SkipLauncher){
         $dotnetTool=Get-Command dotnet -ErrorAction SilentlyContinue
         if(!$dotnetTool -or [int]((& $dotnetTool.Source --version).Split('.')[0]) -lt 10){$dotnetPath=Get-PortableTool 'dotnet'}else{$dotnetPath=$dotnetTool.Source}
-        New-Item -ItemType Directory -Force -Path 'packages/companion' | Out-Null
-        foreach($project in @('Core','Updates','Windows')){Run-Step $dotnetPath @('pack',("third_party/companion_launcher/src/Companion.Launcher.$project"),'-c','Release','-o','packages/companion')}
         Run-Step $dotnetPath @('publish','launcher/Game.Companion.csproj','-c','Release','-r','win-x64','--self-contained','true','-o','Companion')
     }
     Write-Host '[7/7] Ready to play'
