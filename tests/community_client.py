@@ -47,6 +47,7 @@ def verify(client, game):
     token = secrets.token_hex(32)
     env = dict(os.environ, RECOMPLAUNCHER_TEST_CONTROL=token,
                RECOMPLAUNCHER_TEST_CONTROL_PORT=str(port),
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--disable-gpu',
                WEBVIEW2_USER_DATA_FOLDER=str(client.parent / 'webview'))
     p = subprocess.Popen([client], cwd=client.parent, env=env, creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -65,7 +66,7 @@ def verify(client, game):
         return call('launcher_command', dict(name=name, args=kwargs))['result']
 
     try:
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + 75
         while True:
             if p.poll() is not None:
                 raise RuntimeError(f'Client exited with status {p.returncode}')

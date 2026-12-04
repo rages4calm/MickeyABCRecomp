@@ -43,8 +43,17 @@ jobs:
           $installer = Get-ChildItem $qa -Filter '*x64-setup.exe'
           if ((Get-FileHash $installer).Hash -ne '8f992010b74f2e90de9d33169570a39c1f969cd5efe0574f1fc6afb733ae0fea') { throw 'Client digest mismatch' }
           $client = Join-Path $qa 'client'
-          & 7z x '-bso0' "-o$client" $installer.FullName recomplauncher.exe
-          if ($LASTEXITCODE) { throw 'Client extraction failed' }
+          $proc = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$client" -Wait -PassThru -WindowStyle Hidden
+          if ($proc.ExitCode -or !(Test-Path -LiteralPath (Join-Path $client 'recomplauncher.exe'))) { throw "Client installer failed ($($proc.ExitCode))" }
+          $webview = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe","$env:LOCALAPPDATA\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe" -ErrorAction SilentlyContinue
+          if (!$webview) {
+            $bootstrap = Join-Path $qa 'WebView2Setup.exe'
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrap
+            $sig = Get-AuthenticodeSignature $bootstrap
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') { throw 'Unexpected WebView2 bootstrapper signature' }
+            $runtime = Start-Process -FilePath $bootstrap -ArgumentList '/silent /install' -Wait -PassThru -WindowStyle Hidden
+            if ($runtime.ExitCode) { throw "WebView2 installer exited $($runtime.ExitCode)" }
+          }
           New-Item -ItemType File -Path (Join-Path $client 'portable') | Out-Null
       - name: Add the public release and start Companion with the real client
         shell: pwsh
@@ -53,9 +62,15 @@ jobs:
           python tools/hidden_run.py --output "$qa/isolation" --timeout 150 -- python tests/community_client.py "$qa/client/recomplauncher.exe" "$qa/Player game" "$qa/client.json"
           $code = $LASTEXITCODE
           Get-Content "$qa/isolation/process.log"
-          if ($code) { exit $code }
+          if ($code) {
+            Get-ChildItem -LiteralPath "$qa/client" -Name
+            Get-Content "$qa/client/data/launcher-trail.log" -Tail 35 -ErrorAction SilentlyContinue
+            Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-6)} -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List ProviderName,Message
+            exit $code
+          }
           Get-Content "$qa/client.json"
       - name: Exercise an empty toolchain cache using Windows PowerShell 5.1
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
