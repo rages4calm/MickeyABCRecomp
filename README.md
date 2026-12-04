@@ -4,7 +4,7 @@ A native Windows recompilation of the shaded DOS edition. Start at the original 
 
 ## Download and play
 
-1. Download **MickeyABCRecomp-v0.1.0-Windows-x64.zip** from the [Windows release](https://github.com/rages4calm/MickeyABCRecomp/releases/tag/v0.1.0). Extract the entire ZIP into a writable folder.
+1. Download **MickeyABCRecomp-v0.1.1-Windows-x64.zip** from the [Windows release](https://github.com/rages4calm/MickeyABCRecomp/releases/tag/v0.1.1). Extract the entire ZIP into a writable folder.
 2. Open **Play.cmd**. On Companion’s **Game files** page, choose the folder or ZIP from your original copy, then press **Apply**.
 3. Press **Setup**. When it finishes, press **Play**. Future launches use the installed game.
 
@@ -46,9 +46,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -Game "D:\
 
 Direct native launches use game defaults plus the options you pass. To reuse **saved Companion settings** without opening its window, run `Companion\mickey-abc.Companion.exe --no-launcher`. Options after that switch override the saved values for that run.
 
-## Play through RecompLauncher for PC
+## RecompLauncher and the PC catalog
 
-Install the Windows ZIP through the game’s PC catalog page when listed. You can use the same build immediately in RecompLauncher through **Settings → Developers → Developer tools → Add a build**. Choose the extracted folder containing `recomplauncher.json`.
+The game was submitted to the **RecompLauncher PC catalog** on December 4, 2026. The submission includes its icon, native gameplay screenshots, verified Easy Setup and all eight settings. Catalog review is pending. [RecompLauncher PC catalog](https://recomplauncher.com/all)
+
+To play in the Windows launcher now:
+
+1. Download the Windows ZIP from [Releases](https://github.com/rages4calm/MickeyABCRecomp/releases/latest) and extract it.
+2. In RecompLauncher, open **Settings → Developers**, enable **Developer tools**, select **Add a build**, and choose the extracted folder containing `recomplauncher.json`.
+3. Open Mickey’s game page, choose your original folder or ZIP in **Easy Setup**, and press **Set Up**.
+4. Press **Play**. After the catalog listing is approved, players can install from its catalog page.
+
+Companion remains available through **Play.cmd** in the installation folder. [Download RecompLauncher for Windows](https://recomplauncher.com/get)
 
 On the game page, select your original folder or ZIP in **Easy Setup** and run setup. **Play** starts Mickey directly. RecompLauncher and Companion share eight settings for this managed installation. RecompLauncher can back up preferences and F12 screenshots. Its retained, verified copy of your game files can rebuild the game after an update. [Launcher instructions](launcher/README.md) · [Official RecompLauncher SDK](https://recomplauncher.com/pc/sdk)
 

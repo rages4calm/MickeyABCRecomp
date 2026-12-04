@@ -11,6 +11,7 @@
 #include "host_wait.h"
 #include "transition_clock.h"
 #include <SDL.h>
+#include <SDL_syswm.h>
 #include <string.h>
 #include <io.h>
 #include <fcntl.h>
@@ -582,6 +583,15 @@ int main(int argc,char **argv)
     if(!headless){
         window=SDL_CreateWindow("Mickey's ABC's - A Day at the Fair | F10: settings",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,window_w,window_h,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI|(hidden?SDL_WINDOW_HIDDEN:0)|(start_fullscreen?SDL_WINDOW_FULLSCREEN_DESKTOP:0));
         if(!window){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
+        SDL_SysWMinfo wm;
+        SDL_VERSION(&wm.version);
+        if(SDL_GetWindowWMInfo(window,&wm)){
+            HICON icon=LoadIcon(GetModuleHandle(NULL),MAKEINTRESOURCE(1));
+            if(icon){
+                SendMessage(wm.info.win.window,WM_SETICON,ICON_BIG,(LPARAM)icon);
+                SendMessage(wm.info.win.window,WM_SETICON,ICON_SMALL,(LPARAM)icon);
+            }
+        }
         SDL_SetWindowMinimumSize(window,640,400);
         renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
         if(!renderer)renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);

@@ -8,7 +8,10 @@ internal static class Program
     {
         try {
             var adapter=new GameAdapter();
-            if(args.Length==0||args[0]=="--smoke-test")return CompanionApplication.Run(adapter,args);
+            if(args.Length==0||args[0]=="--smoke-test"){
+                Application.Idle += SetWindowIcon;
+                return CompanionApplication.Run(adapter,args);
+            }
             if(args[0]=="--help"){
                 Console.WriteLine("Open with no arguments for Companion.\n"+
                     "--prepare [--source FOLDER_OR_ZIP]   Verify originals and build locally.\n"+
@@ -41,5 +44,13 @@ internal static class Program
             Console.Error.WriteLine(ex.Message);
             return 1;
         }
+    }
+
+    private static void SetWindowIcon(object? sender, EventArgs args)
+    {
+        var icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        foreach(Form form in Application.OpenForms)
+            form.Icon=icon;
+        Application.Idle -= SetWindowIcon;
     }
 }
