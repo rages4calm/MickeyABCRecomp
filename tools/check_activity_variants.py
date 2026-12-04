@@ -54,15 +54,15 @@ def word_inventory():
             "defaultWords": len(conventional), "additionalWords": len(alternates)}
 
 
-def run_route(exe, out, case, sequence, export_font):
+def run_route(exe, out, case, sequence, speed, export_font):
     folder = out/sequence
     frames = folder/"frames"
     frames.mkdir(parents=True)
     command = [
-        str(exe), "--hidden", "--window", "1280x720", "--speed", "4", "--widescreen",
+        str(exe), "--hidden", "--window", "1280x720", "--speed", str(speed), "--widescreen",
         "--keys", " "+case[0], "--activities", sequence, "--scenario-dir", str(folder),
-        "--capture-dir", str(frames), "--capture-ms", "600", "--trace-input",
-        "--seconds", "270", "--screenshot", str(folder/"last.bmp"),
+        "--capture-dir", str(frames), "--capture-ms", "900" if speed==1 else "600", "--trace-input",
+        "--seconds", "360", "--screenshot", str(folder/"last.bmp"),
     ]
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy", SDL_RENDER_DRIVER="software")
     env["PATH"] = str(ROOT/"Game")+os.pathsep+env.get("PATH", "")
@@ -71,7 +71,7 @@ def run_route(exe, out, case, sequence, export_font):
         env["MICKEY_ASSET_DUMP"] = str(out/"font-reference")
     with (folder/"run.log").open("wb") as log:
         result = subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
-                                creationflags=0x08004000, timeout=290)
+                                creationflags=0x08004000, timeout=380)
     return result.returncode
 
 
@@ -144,6 +144,7 @@ def main():
     parser.add_argument("--case", choices=("upper","lower"), required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--jobs", type=int, choices=range(1,7), default=3)
+    parser.add_argument("--speed", type=int, choices=(1,2,4), default=1)
     args = parser.parse_args()
     exe = args.exe.resolve()
     out = args.output.resolve()
@@ -153,12 +154,12 @@ def main():
     inventory = word_inventory()
     sequences = list(ROUTES)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        results = [pool.submit(run_route,exe,out,args.case,s,i==0) for i,s in enumerate(sequences)]
+        results = [pool.submit(run_route,exe,out,args.case,s,args.speed,i==0) for i,s in enumerate(sequences)]
         statuses = [r.result() for r in results]
     shapes = load_font(out/"font-reference", args.case)
     routes = [review_route(out,s,args.case,shapes,status) for s,status in zip(sequences,statuses)]
     passed = all(r["passed"] for r in routes)
-    receipt = {"passed": passed, "executableSha256": digest, "case": args.case,
+    receipt = {"passed": passed, "executableSha256": digest, "case": args.case, "speed": args.speed,
                "inventory": inventory, "routes": routes}
     (out/"receipt.json").write_text(json.dumps(receipt,indent=2))
     verified = sum(len(r["verified"]) for r in routes)

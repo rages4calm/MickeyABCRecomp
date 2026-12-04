@@ -1,18 +1,69 @@
-# Validation
+# Windows validation
 
-## Isolation
+The gameplay checks use the shaded DOS edition containing `MICKPVGA.EXE`. Its 102 original files and all generated game data stay on the testing machine. The reference recording shows the same art, word cards and digitized voices. [Original gameplay video](https://www.youtube.com/watch?v=b_kUSpgKZn0)
 
-Routine runs use `SDL_VIDEODRIVER=dummy`, `SDL_AUDIODRIVER=dummy`, bounded
-deadlines, scripted keyboard events, and below-normal process priority. They
-never send physical input or play audible sound. Private captures and logs stay
-under ignored `work/` and `.local/` directories.
+## Test isolation
 
-Windows rendering and Companion page tests use `tools/hidden_run.py`. It creates
-a separate invisible desktop and never calls SwitchDesktop. Renderer tests use
-the Windows video driver only inside that desktop, dummy audio, and scratch
-preferences. Other projects are read-only references.
+Automated runs use a deadline, below-normal process priority, scripted keyboard events, and silent audio. The full-size letter checks use SDL's software renderer and dummy video driver. Tests that need Windows rendering or real window messages use `tools/hidden_run.py` on a separate invisible desktop, with isolated preferences. The harness never calls `SwitchDesktop`. Audio device tests send samples to a private pipe. Screenshots, WAVs, logs, original assets, generated code and native binaries stay out of Git.
 
-## Regression and CPU checks
+## Alphabet activities and readable signs
+
+The original executable has 82 direct calls that pass text to its word-card routine. They reference 72 distinct activity words, plus the blank, pause and demo cards. An ordinary first visit to each house or fair letter exposes 52 words. A four-turn cycle, Mickey's location, and letter case select additional activities.
+
+| Mode | House and fair starting routes | Additional distinct words | Reachable activity vocabulary |
+|---|---:|---:|---:|
+| Uppercase | 52 | 20 | 72 |
+| Lowercase | 52 | 18 | 70 |
+
+The original uppercase and lowercase selections store different values at `DS:7022`. Its M and P handlers check this flag at `0110:125B` and `0110:12F8`. On matching turns the uppercase game can choose MICKEY and PLUTO. The lowercase game shows mirror and plant. Paired runs checked both substitutions against the actual rendered glyphs.
+
+Run from a prepared checkout with the supported game imported. Use a fresh output directory per command.
+
+```powershell
+foreach ($case in 'upper','lower') {
+    python tools/smoke_activities.py --area all --jobs 3 --widescreen --rendered --speed 1 --letter-case $case --output "work/letters-$case"
+    python tools/review_activity_words.py "work/letters-$case"
+    python tools/check_activity_variants.py --jobs 3 --case $case --output "work/variants-$case"
+    python tools/playthrough.py --case $case --output "work/tour-$case"
+}
+```
+
+The starting routes wake Mickey, verify the house or fair by matching an original background, and wait for the original input loop before pressing the target key. Each receipt records BIOS consumption, completion, renderer width, and missing-target diagnostics. The word reviewer rebuilds the expected sign privately from the imported font, including caps, shadow, individual glyph anchors, and spacing. It compares the pixels on 1280×720 SDL captures and retains a full-size picture for each verified word. The contextual routes also record the text selected by the original sign routine and check the lowercase substitutions on the exact input turns.
+
+All 104 independent starting routes completed at 1× with zero missing static targets and zero gameplay fallbacks. The reviewer checked 555 post-input pictures and found 377 complete, pixel-exact word-sign frames covering every starting route. It found zero split signs, altered glyphs or scaling errors. The median per-route mean SDL software rendering cost was 1.167 ms per frame, with a maximum of 1.471 ms.
+
+A continuous tour performs all house and fair letters at 1× in one process per case. It wakes Mickey, plays the house activities, travels to the fair, returns home from the entrance, re-enters the fair, and finishes its alphabet. Each tour checks 54 keyboard acknowledgements and completions, expected area transitions, expanding scenery, and non-silent audio for every activity. This runs the original game loop throughout the session.
+
+## Picture and timing
+
+Widescreen uses a 426×200 original-art view outside and a 392×184 view inside. The current floor fills the indoor height, the complete sign remains visible, and the original 320 center columns retain Mickey's proportions. Setup decodes the indoor scenery from the player's own files. The compositor selects the resident room panels throughout camera movement. A 50 ms diagnostic checked 18 intermediate camera positions on the descent and 20 on the ascent. Every added side pixel across the 72×184 side area matched the imported panel data at independently measured camera coordinates. A separate descent sampled all 20 intermediate positions and also matched. A Windows renderer run exercised W/D/L/K on the invisible desktop in 43.419 seconds, with 2,507 expanded frames and zero active-gameplay fallbacks.
+
+```powershell
+python tools/check_floor_scroll.py --exe Game/MickeyABC.exe --output work/pole-check
+```
+
+VGA register readback and plane-latch tests cover the original drawing operations used for letters and sprites. A Windows 1080p DXGI capture measured 1,239 presentation intervals at 59.9844 frames per second. The median interval was 16.686 ms, the 95th percentile was 17.610 ms and the 99th percentile was 17.978 ms. A person's experience on a physical display remains a separate check.
+
+The fast-scrolling option shortens waits during camera movement while keeping the original music and speech clocks. At 1× a W/R comparison took 24.126 seconds at original transition speed and 23.146 seconds with faster scrolling. Both paths made 2,786 bitmap calls and retained the 13,888 Hz PCM source rate. The separate game-speed option changes the game and music clock.
+
+## Sound and keyboard controls
+
+Previously the host could insert a short silence every time the guest refilled a 256-sample Sound Blaster block. The corrected mixer keeps a short reserve for adjacent DMA blocks, preserves genuine pauses, and interpolates the original 8-bit samples at 44.1 kHz. The original speaker, FM and PCM signals remain independently testable.
+
+On the spoken word RADIO, normalized waveform correlation with the original decoded voice improved from 0.413 to 0.998 with FM off. The corrected normal mix measured 0.996. For the same utterance, energy at 10–15 kHz relative to 0.4–6.5 kHz was approximately −34.0 dB in the corrected mix, −33.9 dB in a recording of the unmodified program under DOSBox Staging, and −34.9 dB in the reference video. The greeting and WINDOW each exceeded 0.99 correlation with their decoded source. A separate effect follows the word RADIO in the original program. A three-second voice-only pause contained exactly 132,300 zero-valued samples. The owner listened to the corrected radio sample and approved it.
+
+```powershell
+foreach ($volume in 0,50,100) {
+    python tools/audio_device_probe.py --music-volume $volume --output "work/audio-device-$volume"
+}
+python tests/keyboard_qol.py --output .local/keyboard-controls
+```
+
+The device probe plays W/R through the Windows SDL renderer and actual SDL audio output queue. Its disk driver writes to a clock-paced local pipe, which captures the output without a speaker. At 0%, 50% and 100% music, all 103 tested non-silent waveform windows arrived byte-for-byte in order. There was no queue reset or clipped sample in these runs. A music-only section dropped approximately 6 dB at half level, and the spoken greeting stayed within 0.02 dB across the three settings. These are digital output measurements. The owner’s listening check covers the radio excerpt.
+
+The keyboard test posts messages solely to the test game's window. It checks F2 before and during an activity, coalescing repeated requests, F10 menu navigation, the rendered music percentage after pressing Left, and resuming with F2.
+
+## CPU and native regressions
 
 ```powershell
 $env:PATH=(Resolve-Path Game).Path+';'+$env:PATH
@@ -22,128 +73,22 @@ ctest --test-dir .local/player-build --output-on-failure
 python tools/verify_blocks.py
 ```
 
-Use CTest from the downloaded portable CMake toolchain if it is not on PATH.
-Eight suites cover:
+Use CTest from the downloaded portable CMake toolchain if needed. All eight suites passed. They exercise arithmetic and flags, Sound Blaster, PIC, PIT, memory hooks, widescreen composition, isolated camera waits, and VGA operations. The 125 Sound Blaster checks cover sample order through delayed IRQ service, true gaps, fractional-rate output, DSP reset, direct DAC, and resume after exhaustion. All 96 deterministic compiled blocks agreed with Unicorn for defined flags, registers, memory, and control flow. I/O, REP, undefined flags and unsupported reference stack-wrap cases are excluded from that comparison.
 
-| Check | Evidence boundary |
-|---|---|
-| CPU arithmetic and flags | 217 checks from pcrecomp's runtime self-test |
-| Sound Blaster | DSP reset, PCM sample order including the final sample, one-shot IRQ |
-| PIC | Interrupt masks, fixed priority, in-service state, EOI |
-| PIT | Fractional phase and coalesced pending edges |
-| Memory bridge | Hook address range and 16-bit segment-offset wrapping |
-| Expanded compositor | Added original pixels, native framebuffer identity, camera bounds, both floor origins, complete signs, stale-sign rejection, transparency, dirty clipping, read-only guest state |
-| Fast transitions | Camera movement detection, stationary-frame pacing, scene reset, rounded half-duration waits |
-| VGA | Register readback, four-plane latches, write/read modes, map masks, chain-4 addressing |
-
-The compiled-block probe compares 96 deterministic native blocks with Unicorn
-x86-16: registers, defined flags, memory, and control flow. It excludes I/O,
-REP, undefined-flag cases, and stack-wrap cases Unicorn does not model correctly.
-This is CPU conformance evidence, not a proof of every original instruction.
-
-## All alphabet routes
+## Installation and launchers
 
 ```powershell
-python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case upper --output work/final2-upper
-python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case lower --output work/final2-lower
+dotnet run --project tests/CompanionProbe -- .local/companion-check
+python tools/hidden_run.py --output .local/companion-pages --timeout 25 -- Companion/mickey-abc.Companion.exe --smoke-test .local/companion-pages/pages
+python tests/managed_install.py path/to/player-package.zip path/to/original-game.zip .local/managed-check
 ```
 
-Use fresh output directories. The native harness waits at the original letter
-input routine, records injection and actual BIOS consumption, and waits until
-the original game returns to its input loop. House runs wake Mickey first;
-fair runs wake him and complete the F travel route before the target letter.
-Each route checks a reviewed 320-pixel scene band by SHA-256 to confirm its
-intended area, even inside the expanded framebuffer. With widescreen requested,
-the area prelude must also be at least 392 pixels wide (392x184 indoors, 426x200 outdoors).
+The Windows cold-profile test used an empty portable tool cache and an operating-system-only PATH. It downloaded five pinned tools, imported 102 files and reached a native title capture with 127 colors. The standalone sp00nznet installer also completed on a fresh profile with an empty NuGet cache, downloading six portable tools including .NET and building both Companion and the game. These checks used private original files on the development host.
 
-The release checks cover 26 house and 26 fair letters in each case mode:
-104 acknowledged and completed routes, verified destinations, and no missing
-static targets. Reports are `work/final2-upper/report.json` and
-`work/final2-lower/report.json`. A return to the input loop qualifies route
-completion; it does not certify every animation frame or educational interaction.
+Managed installation uses the release manifest's preparation and launch commands. With a privately supplied original ZIP, the test verified all 102 retained files, matched the native title picture by hash, and observed a configured 1.5× speed. A second preparation preserved the build outputs. After the input ZIP was removed, preparation repaired a deliberately missing indoor atlas from the retained import.
 
-Earlier fixed-delay scans could discard keys during animations and accidentally
-remain in the bedroom. They are superseded and do not qualify fair coverage.
+A disposable hosted Windows runner independently exercised community RecompLauncher 0.95.0-beta.1 against the public preview 2 package, including local registration, linting, launching the real Companion process, rendering six pages, and running 217 CPU self-checks. No original game files were sent to that runner. [Hosted Windows run](https://github.com/rages4calm/MickeyABCRecomp/actions/runs/47442434287)
 
-## Readability, colors and rendering
+## Publication
 
-The visual reference is the owner's shaded-artwork gameplay video:
-https://www.youtube.com/watch?v=b_kUSpgKZn0 . Native title, house, fair, and word
-banners are compared with that reference, separately from route success.
-
-The readability report exposed an actual VGA bridge defect: indexed register
-reads returned open-bus values, and 256-color memory accesses bypassed the latch
-pipeline. Correct register readback and VGA read/write semantics restore the
-word banners and scrolling sprites. The RADIO sequence was reviewed before and
-after the fix against video seconds 54–64; QUILT, ZIPPER and X-RAY are checked
-as additional examples. Final captures are reviewed at display size, not only
-as small contact-sheet thumbnails. Black images never qualify visible play.
-
-Presentation targets 60 Hz; this does not invent new original animation frames.
-Expanded mode composes 426x200 outdoors and 392x184 indoors from the original
-320-pixel framebuffer plus resident original side artwork. Indoor framing
-removes the 16-row neighboring-floor strip and narrows the extra sides in the
-same proportion, preserving all 320 original columns, the letter banners and
-character proportions within 16:9. The compositor regression checks that rows
-outside the active floor never reach its world output. Downstairs cropping
-follows the visible background's origin; native word-sign pixels stay at the
-top of the presentation. The final presentation-only changes are checked
-separately on W/D/U and W/A/C, including a lowercase APPLE route, after the
-complete 104-route sweep.
-Titles and case selection remain 4:3. Wider windows preserve those
-aspects. Integer square-pixel scaling is optional.
-
-Private high-resolution waits avoid changing a system-wide timer setting.
-Faster scrolling transitions halve the original frame-wait threshold only
-after an observed camera movement. Stationary frames, original timestamps,
-PIT/DSP clocks and music/voice rates remain unchanged. An original/fast W/R
-comparison at 1x completed in 24.580/23.659 seconds with 2,800 bitmap calls and
-148,992 PCM samples in both runs. This measures that route, not a fixed whole-
-game speedup. The earlier frozen-clock prototype had no effect on this route
-and was replaced before the release package was published. The separate game-speed setting also changes music timing; voices
-retain their original sample rate. Native frame and bitmap timings are logged;
-GPU/display smoothness on the owner's physical screen is not qualified.
-
-## Companion, import and package
-
-```powershell
-dotnet run --project tests/CompanionProbe -- .local/companion-probe-fresh
-python tools/hidden_run.py --output .local/ui-probe-fresh --timeout 25 -- Companion/mickey-abc.Companion.exe --smoke-test .local/ui-probe-fresh/pages
-```
-
-The actual adapter probe persists settings, checks readiness, obtains the real
-launch plan and boots the native title with dummy drivers and a three-second
-limit. It verifies that the imported executable hash is unchanged. A separate
-probe renders all six Companion pages on an invisible desktop.
-
-The importer verifies 102 supported files. The different 16-color edition is
-rejected before changing the active import. Release ZIP validation extracts to
-a fresh path containing spaces and uses the actual Companion adapter to import,
-build and launch locally without a Git checkout. Cached verified tool downloads
-are available on this development host; this is not clean-machine validation.
-
-The community `recomplauncher.json` validates against the upstream SDK schema.
-The separate sp00nznet installer is built through its pinned upstream workflow.
-An actual community client installation and either public catalog listing are
-not claimed.
-
-## Audio scope
-
-`--record-audio file.wav` captures native FM/PCM data without physical output.
-Nonzero samples and buffer/IRQ counters prove data flow, not human listening
-quality, speaker balance, or exhaustive pitch/timing fidelity. Human listening
-and a full manual playthrough remain release limitations.
-
-## Publication boundary
-
-Inspect staged paths and run before publishing:
-
-```powershell
-python tools/pcrecomp/tools/audit_repo.py .
-```
-
-Never track original assets, generated translations, native game executables,
-private captures, or saved data. The package builder checks paths and original
-file hashes, and records the committed source identity and ZIP SHA-256. The
-public preview contains owned source, pinned dependency source, and Companion;
-players import original files and build their native game locally.
+Inspect the staged file list and run `python tools/pcrecomp/tools/audit_repo.py .` before publishing. The release packager checks paths and original file hashes and records the source commit and ZIP checksum. Players supply the shaded original game and build their native executable locally. Automated keyboard tours, picture comparisons and the owner's audio review cover different parts of the experience. An entire playthrough by a person on a physical display remains unverified.
