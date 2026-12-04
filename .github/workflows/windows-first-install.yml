@@ -59,9 +59,8 @@ jobs:
         shell: pwsh
         run: |
           $qa = $env:FIRST_INSTALL_QA
-          python tools/hidden_run.py --output "$qa/isolation" --timeout 150 -- python tests/community_client.py "$qa/client/recomplauncher.exe" "$qa/Player game" "$qa/client.json"
+          python tests/community_client.py "$qa/client/recomplauncher.exe" "$qa/Player game" "$qa/client.json"
           $code = $LASTEXITCODE
-          Get-Content "$qa/isolation/process.log"
           if ($code) {
             Get-ChildItem -LiteralPath "$qa/client" -Name
             Get-Content "$qa/client/data/launcher-trail.log" -Tail 35 -ErrorAction SilentlyContinue
@@ -69,6 +68,15 @@ jobs:
             exit $code
           }
           Get-Content "$qa/client.json"
+      - name: Render the packaged Companion on a second invisible desktop
+        shell: pwsh
+        run: |
+          $qa = $env:FIRST_INSTALL_QA
+          python tools/hidden_run.py --output "$qa/isolation" --timeout 45 -- "$qa/Player game/Companion/mickey-abc.Companion.exe" --smoke-test "$qa/pages"
+          if ($LASTEXITCODE) { Get-Content "$qa/isolation/process.log"; exit 1 }
+          $report = Get-Content "$qa/pages/smoke-test.json" -Raw | ConvertFrom-Json
+          if ($report.gameId -ne 'mickey-abc' -or $report.pageCount -lt 6) { throw 'Missing Companion pages' }
+          Get-Content "$qa/isolation/isolation.json"
       - name: Exercise an empty toolchain cache using Windows PowerShell 5.1
         if: ${{ !cancelled() }}
         shell: powershell

@@ -1,7 +1,8 @@
 """Exercise a release through the real community client on a disposable Windows runner.
 
-The caller launches this on a separate desktop with tools/hidden_run.py. The client
-must be a newly extracted portable copy. No original game files are needed.
+WebView2 requires the runner's regular desktop. This process-level launch check
+is restricted to GitHub-hosted Windows. Forms page checks run on a second,
+invisible desktop through tools/hidden_run.py. No original game files are needed.
 """
 import argparse
 import ctypes
@@ -37,6 +38,10 @@ def process_image(pid):
 
 
 def verify(client, game):
+    if (os.environ.get('GITHUB_ACTIONS') != 'true' or
+            os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted' or
+            os.environ.get('RUNNER_OS') != 'Windows'):
+        raise RuntimeError('Run this integration check on a disposable GitHub-hosted Windows runner.')
     if not (client.parent / 'portable').is_file() or (client.parent / 'data').exists():
         raise ValueError('Use a fresh portable client directory.')
     if (game / 'Game/MickeyABC.exe').exists():
