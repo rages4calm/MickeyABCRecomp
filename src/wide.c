@@ -12,6 +12,9 @@ static unsigned asset_generation;
 static Background backgrounds[64];
 static unsigned background_count;
 static int scene_active;
+static int indoors;
+int wide_width(void){return indoors?WIDE_INDOOR_WIDTH:WIDE_WIDTH;}
+int wide_height(void){return indoors?WIDE_INDOOR_HEIGHT:HEIGHT;}
 typedef struct {
     uint16_t base;int used,bounds,last_x,pass_left,pass_right,left,right,rebuild_sides;
     struct {uint32_t address,generation;int x,y,h,w,camera,used;} placed[16];
@@ -34,6 +37,7 @@ void wide_asset(CPU *c,const char *name,uint32_t a,uint32_t size){
     }
     size_t len=strlen(name);int yard=!strcmp(name,"YARDROAD.PVS");if(!yard&&(len<4||strcmp(name+len-4,".PNS")))return;
     scene_active=1;asset_generation++;
+    indoors=!yard&&(!strncmp(name,"UP",2)||!strncmp(name,"DN",2)||!strncmp(name,"LU",2)||!strncmp(name,"LD",2));
     unsigned count=word(c,a+4);uint32_t data=a+6+8*count;
     if(count>256||data>a+size)return;
     for(unsigned n=0;n<count&&background_count<64;n++){
@@ -72,7 +76,7 @@ void wide_observe(CPU *c){
             int resident=0;for(unsigned k=0;k<background_count;k++)if(backgrounds[k].address==page->placed[n].address&&backgrounds[k].generation==page->placed[n].generation){resident=1;break;}
             if(resident){if(page->placed[n].x<left)left=page->placed[n].x;if(page->placed[n].x+page->placed[n].w>right)right=page->placed[n].x+page->placed[n].w;}
         }
-        if(left<=0&&right>=320&&right-left>=WIDE_WIDTH){page->bounds=1;page->left=left;page->right=right;}
+        if(left<=0&&right>=320&&right-left>=wide_width()){page->bounds=1;page->left=left;page->right=right;}
     }
     // Only side pixels are mirrored. The native framebuffer supplies the
     // central image, including fills, text, transitions, and all exact clips.
@@ -102,16 +106,17 @@ int wide_compose(uint16_t base,const uint32_t *classic,const uint32_t *pal,uint3
     if(!scene_active)return 0;
     WidePage *page=NULL;for(unsigned n=0;n<PAGES;n++)if(pages[n].used&&pages[n].base==base)page=&pages[n];
     if(!page||!page->bounds)return 0;
-    int left=-(WIDE_WIDTH-320)/2;
+    int w=wide_width(),h=wide_height();
+    int left=-(w-320)/2;
     if(left<page->left)left=page->left;
-    if(left+WIDE_WIDTH>page->right)left=page->right-WIDE_WIDTH;
-    if(left<-ORIGIN||left+WIDE_WIDTH>CANVAS-ORIGIN||left>0||left+WIDE_WIDTH<320)return 0;
+    if(left+w>page->right)left=page->right-w;
+    if(left<-ORIGIN||left+w>CANVAS-ORIGIN||left>0||left+w<320)return 0;
     // Do not expose an unpainted extension during loading or a page change.
-    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDE_WIDTH;x++){
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
         int sx=left+x;if(sx<0||sx>=320)if(!page->valid[y*CANVAS+sx+ORIGIN])return 0;
     }
-    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDE_WIDTH;x++){
-        int sx=left+x;out[y*WIDE_WIDTH+x]=(sx>=0&&sx<320)?classic[y*320+sx]:pal[page->pixels[y*CANVAS+sx+ORIGIN]];
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+        int sx=left+x;out[y*w+x]=(sx>=0&&sx<320)?classic[y*320+sx]:pal[page->pixels[y*CANVAS+sx+ORIGIN]];
     }
     page->rebuild_sides=0;
     return 1;

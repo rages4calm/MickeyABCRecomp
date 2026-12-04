@@ -21,9 +21,9 @@ public sealed class GameAdapter : JsonGameAdapterBase
             new("display.window", "Display", "Window size", OptionKind.Choice, OptionValue.From("1280x720"),
                 "Expanded view uses 16:9 during play. Titles retain their original proportions.", Choices: new[]{new ChoiceItem("960x720","960 x 720"),new ChoiceItem("1280x720","1280 x 720"),new ChoiceItem("1920x1080","1920 x 1080")}),
             new("display.fullscreen", "Display", "Start fullscreen", OptionKind.Boolean, OptionValue.From(false), "F11 switches fullscreen during play."),
-            new("display.widescreen", "Display", "Expanded widescreen", OptionKind.Boolean, OptionValue.From(true), "Shows more original scenery without stretching Mickey. Turn off for the original 4:3 viewport."),
+            new("display.widescreen", "Display", "Expanded widescreen", OptionKind.Boolean, OptionValue.From(true), "Shows more original scenery without stretching Mickey. Indoor views show only the current floor. Turn off for original 4:3."),
             new("display.integer", "Display", "Integer scaling with square pixels", OptionKind.Boolean, OptionValue.From(false), "Off preserves the original pixel proportions. On uses whole pixel multiples."),
-            new("game.fast_transitions", "Game", "Faster screen transitions", OptionKind.Boolean, OptionValue.From(true), "Shortens screen wipes without changing music or voice rates. Ctrl+T toggles this during play."),
+            new("game.fast_transitions", "Game", "Faster scrolling transitions", OptionKind.Boolean, OptionValue.From(true), "Shortens frame waits while the camera moves, without changing music or voice rates. Ctrl+T toggles this during play."),
             new("game.speed", "Game", "Game speed", OptionKind.Choice, OptionValue.From("1"), "Speeds animation and music timing; voices retain their sample rate. Tab switches between 1x and 2x.",
                 Choices: new[]{new ChoiceItem("1","1x"),new ChoiceItem("1.5","1.5x"),new ChoiceItem("2","2x")}),
             new("audio.mute", "Audio", "Mute sound", OptionKind.Boolean, OptionValue.From(false), "Original FM music and digitized sound. Ctrl+M toggles mute during play.")

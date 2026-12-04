@@ -43,13 +43,13 @@ Gameplay uses the keyboard. Mouse input operates the native settings menu. Contr
 | Tab | Toggle 1x / 2x game speed |
 | Ctrl+M | Toggle mute |
 | Ctrl+I | Toggle integer scaling |
-| Ctrl+T | Toggle faster screen wipes |
+| Ctrl+T | Toggle faster scrolling transitions |
 | Pause | Pause / resume |
 | F12 | Timestamped screenshot in `work/screenshots` |
 
-**Expanded widescreen** shows additional original scenery at 16:9. The original 320-pixel picture and character proportions are preserved; side artwork comes from the imported game's resident tiles and bitmap draws. Titles and case selection remain 4:3. Turn it off for the original viewport. F10 cycles picture modes during play. Optional integer scaling uses square pixels.
+**Expanded widescreen** shows additional original scenery at 16:9. Indoor views show only the current floor, cropping the 16-pixel neighboring-floor strip and narrowing the added sides proportionally. All original 320 columns and character proportions are preserved. Side artwork comes from the imported game's resident tiles and bitmap draws. Titles and case selection remain 4:3. Turn it off for the original viewport. F10 cycles picture modes during play. Optional integer scaling uses square pixels.
 
-**Faster screen transitions** shortens simulation-frozen wipes without changing music or voice rates. The separate **Game speed** setting changes animation and music timing; digitized voices retain their original sample rate. Presentation targets 60 Hz while retaining the original animation frames.
+**Faster scrolling transitions** shortens frame waits after camera movement without changing music or voice rates. Stationary frames retain their original pacing. The separate **Game speed** setting changes animation and music timing; digitized voices retain their original sample rate. Presentation targets 60 Hz while retaining the original animation frames.
 
 Letter banners and sprites use the original artwork. Correct VGA register readback and latch operations fix the broken-looking letters and striped sprites seen in earlier development captures. Nearest-neighbor scaling preserves pixel edges.
 

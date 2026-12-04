@@ -55,7 +55,7 @@ def main():
         acknowledged=[x['letter'] for x in events if x['event']=='ack']
         prelude='01-complete-w.bmp' if area=='house' else '02-complete-f.bmp'
         scene_ok,offset=same_scene(folder/prelude,area) if (folder/prelude).exists() else (False,None)
-        expanded=Image.open(folder/prelude).width>=426 if (folder/prelude).exists() else False
+        expanded=Image.open(folder/prelude).width>=392 if (folder/prelude).exists() else False
         misses=[list(map(lambda x:int(x,16),m)) for m in re.findall(r'STATIC MISS ([0-9A-F]+):([0-9A-F]+)',log)]
         passed=status==0 and complete==list(sequence) and acknowledged==list(sequence) and scene_ok and (expanded or not a.widescreen)
         return dict(area=area,letter=letter,letterCase=a.letter_case,passed=passed,status=status,acknowledged=acknowledged,completed=complete,preludeSceneVerified=scene_ok,nativeImageOffset=offset,expandedView=expanded,misses=misses,elapsedMs=events[-1]['time_ms'] if events else None)

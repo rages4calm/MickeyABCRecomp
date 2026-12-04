@@ -33,7 +33,7 @@ Eight suites cover:
 | PIT | Fractional phase and coalesced pending edges |
 | Memory bridge | Hook address range and 16-bit segment-offset wrapping |
 | Expanded compositor | Added original pixels, central framebuffer identity, camera bounds, transparency, dirty clipping, read-only guest state |
-| Fast transitions | Frozen-clock acceleration, unchanged ordinary clock, unsigned wrap |
+| Fast transitions | Camera movement detection, stationary-frame pacing, scene reset, rounded half-duration waits |
 | VGA | Register readback, four-plane latches, write/read modes, map masks, chain-4 addressing |
 
 The compiled-block probe compares 96 deterministic native blocks with Unicorn
@@ -44,8 +44,8 @@ This is CPU conformance evidence, not a proof of every original instruction.
 ## All alphabet routes
 
 ```powershell
-python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case upper --output work/release2-upper
-python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case lower --output work/release2-lower
+python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case upper --output work/final2-upper
+python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case lower --output work/final2-lower
 ```
 
 Use fresh output directories. The native harness waits at the original letter
@@ -54,12 +54,12 @@ the original game returns to its input loop. House runs wake Mickey first;
 fair runs wake him and complete the F travel route before the target letter.
 Each route checks a reviewed 320-pixel scene band by SHA-256 to confirm its
 intended area, even inside the expanded framebuffer. With widescreen requested,
-the area prelude must also be at least 426 pixels wide.
+the area prelude must also be at least 392 pixels wide (392x184 indoors, 426x200 outdoors).
 
 The release checks cover 26 house and 26 fair letters in each case mode:
 104 acknowledged and completed routes, verified destinations, and no missing
-static targets. Reports are `work/release2-upper/report.json` and
-`work/release2-lower/report.json`. A return to the input loop qualifies route
+static targets. Reports are `work/final2-upper/report.json` and
+`work/final2-lower/report.json`. A return to the input loop qualifies route
 completion; it does not certify every animation frame or educational interaction.
 
 Earlier fixed-delay scans could discard keys during animations and accidentally
@@ -80,14 +80,22 @@ as additional examples. Final captures are reviewed at display size, not only
 as small contact-sheet thumbnails. Black images never qualify visible play.
 
 Presentation targets 60 Hz; this does not invent new original animation frames.
-Expanded mode composes 426x200 from the original 320-pixel framebuffer plus
-resident original side artwork, with 16:9 presentation and unchanged character
-proportions. Titles and case selection remain 4:3. Wider windows preserve those
+Expanded mode composes 426x200 outdoors and 392x184 indoors from the original
+320-pixel framebuffer plus resident original side artwork. Indoor framing
+removes the 16-row neighboring-floor strip and narrows the extra sides in the
+same proportion, preserving all 320 original columns, the letter banners and
+character proportions within 16:9. The compositor regression checks that rows
+below the active floor never reach its output. Titles and case selection remain 4:3. Wider windows preserve those
 aspects. Integer square-pixel scaling is optional.
 
 Private high-resolution waits avoid changing a system-wide timer setting.
-The independent fast-wipe setting changes only explicitly frozen transition
-clock reads. The separate game-speed setting also changes music timing; voices
+Faster scrolling transitions halve the original frame-wait threshold only
+after an observed camera movement. Stationary frames, original timestamps,
+PIT/DSP clocks and music/voice rates remain unchanged. An original/fast W/R
+comparison at 1x completed in 24.580/23.659 seconds with 2,800 bitmap calls and
+148,992 PCM samples in both runs. This measures that route, not a fixed whole-
+game speedup. The earlier frozen-clock prototype had no effect on this route
+and was replaced before the release package was published. The separate game-speed setting also changes music timing; voices
 retain their original sample rate. Native frame and bitmap timings are logged;
 GPU/display smoothness on the owner's physical screen is not qualified.
 

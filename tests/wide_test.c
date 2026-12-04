@@ -18,7 +18,7 @@ int main(void){
  mem_write16(&c,c.ss,0x3b72,0xa000);mem_write16(&c,c.ss,0x3b84,80);mem_write16(&c,c.ss,0x3b7a,0x4000);
  mem_write16(&c,c.ss,0x3b8a,0);mem_write16(&c,c.ss,0x3b8c,320);mem_write16(&c,c.ss,0x3b80,0);mem_write16(&c,c.ss,0x3b82,200);
  asset(&c,0x30000,80,200,1);asset(&c,0x50000,64,200,2);
- wide_asset(&c,"UP0.PNS",0x30000,64030);wide_asset(&c,"UP1.PNS",0x50000,51230);
+ wide_asset(&c,"FAR0.PNS",0x30000,64030);wide_asset(&c,"FAR1.PNS",0x50000,51230);
  uint32_t *classic=malloc(320*200*4),*out=malloc(WIDE_WIDTH*200*4),pal[256];CHECK(classic&&out);
  for(unsigned i=0;i<256;i++)pal[i]=0xff000000+i;
  for(unsigned i=0;i<320*200;i++)classic[i]=0xff100000+i;
@@ -34,5 +34,13 @@ int main(void){
  mem_write16(&c,c.ss,0x3b8a,0);mem_write16(&c,c.ss,0x3b8c,8);draw(&c,0x3000e,-256,0);CHECK(wide_compose(0,classic,pal,out));CHECK(out[20*WIDE_WIDTH+103]==pal[1]);
  // Presentation observes resources, never modifying the original game state.
  unsigned char *saved=malloc(MEM_SIZE);CHECK(saved);memcpy(saved,c.mem,MEM_SIZE);wide_observe(&c);CHECK(!memcmp(saved,c.mem,MEM_SIZE));
+ // Indoor framing removes the neighboring floor, preserving all 320 native
+ // columns and the intended DOS pixel proportions within the 16:9 picture.
+ wide_asset(&c,"UP0.PNS",0x30000,64030);draw(&c,0x3000e,-256,0);
+ CHECK(wide_width()==392&&wide_height()==184);
+ out[392*184]=0x12345678;CHECK(wide_compose(0,classic,pal,out));
+ CHECK(out[72]==classic[0]);CHECK(out[391]==classic[319]);
+ CHECK(out[183*392+72]==classic[183*320]);CHECK(out[392*184]==0x12345678);
+ CHECK(!memcmp(saved,c.mem,MEM_SIZE));
  free(saved);free(classic);free(out);free(c.mem);puts("ok: expanded artwork, edge clamping, native center, alpha, dirty clips, and read-only observation");return 0;
 }

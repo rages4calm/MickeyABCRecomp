@@ -51,6 +51,8 @@ static unsigned long long irq0_count,frame_count,wide_calls,yield_count;
 static double frame_ms,wide_ms,yield_ms;
 static unsigned long long expanded_frames,wide_fallback_frames;
 static int expanded_seen;
+static unsigned long long transition_waits,transition_original_ticks,transition_applied_ticks;
+static int transition_scrolling;
 unsigned native_uptime(void){return SDL_GetTicks()-started;}
 static uint32_t poll_caller[3],poll_tick[3];
 static unsigned poll_streak[3];
@@ -110,10 +112,17 @@ static void trace_blit(CPU *c){
     fprintf(stderr,"BLIT t=%u ip=%04X src=%05X w=%u h=%u x=%d y=%d dst=%04X stride=%u clip=%d,%d,%d,%d camera=%d\n",native_uptime(),c->ip,a,stride*4,h,x,y,mem_read16(c,c->ss,0x3b72),mem_read16(c,c->ss,0x3b84),(int16_t)mem_read16(c,c->ss,0x3b8a),(int16_t)mem_read16(c,c->ss,0x3b80),(int16_t)mem_read16(c,c->ss,0x3b8c),(int16_t)mem_read16(c,c->ss,0x3b82),(int16_t)mem_read16(c,0x2580,0x521a));
 }
 void native_bitmap_observe(CPU *c){{Uint64 t=SDL_GetPerformanceCounter();wide_observe(c);if(performance_hz)wide_ms+=(SDL_GetPerformanceCounter()-t)*1000.0/performance_hz;wide_calls++;}if(blit_trace)trace_blit(c);}
-void native_transition_clock(CPU *c){
-    uint32_t raw=c->ax|((uint32_t)c->dx<<16);
-    uint32_t value=transition_clock_value(raw,mem_read8(c,0x2580,0x1c35)!=0,fast_transitions);
-    c->ax=(uint16_t)value;c->dx=(uint16_t)(value>>16);
+void native_transition_wait(CPU *c){
+    // CX is the frame-wait threshold just loaded at 026A:289C. Only its
+    // comparison operand changes; guest timestamps and clocks remain original.
+    if(!transition_scrolling)return;
+    uint32_t ticks=c->cx,delay=transition_delay_ticks(ticks,fast_transitions);
+    c->cx=(uint16_t)delay;
+    transition_waits++;transition_original_ticks+=ticks;transition_applied_ticks+=delay;
+}
+void native_transition_frame(CPU *c){
+    transition_scrolling=transition_frame((int16_t)mem_read16(c,0x2580,0x521a),
+        (int16_t)mem_read16(c,0x2580,0x528e),wide_scene_active());
 }
 static void menu_action(int row){
     switch(row){
@@ -149,7 +158,7 @@ static void frame(int save)
             pixels[y*640+x]=pal[(font8x8_cp437[ch][y%16/2]&(128>>(x%8)))?(at&15):(at>>4&7)];
         }
     } else if(mode==0x13){uint32_t pal[256];static uint32_t classic[320*200];video_get_rgba_palette(&dos.video,pal);ega_render_vga(classic,pal,320,200);
-        if(widescreen&&wide_compose(ega_display_start(),classic,pal,pixels)){width=WIDE_WIDTH;expanded_frames++;expanded_seen=1;}
+        if(widescreen&&wide_compose(ega_display_start(),classic,pal,pixels)){width=wide_width();height=wide_height();expanded_frames++;expanded_seen=1;}
         else {if(widescreen&&expanded_seen&&wide_scene_active())wide_fallback_frames++;if(!wide_scene_active())expanded_seen=0;memcpy(pixels,classic,sizeof classic);if(widescreen&&wide_trace){static unsigned last;unsigned t=native_uptime();if(t-last>500){last=t;fprintf(stderr,"WIDE FALLBACK t=%u state=%u page=%u camera=%d\n",t,mem_read16(c,0x2580,0x60),ega_display_start(),(int16_t)mem_read16(c,0x2580,0x521a));}}}
     }
     else ega_render_size(pixels,width,height);
@@ -173,7 +182,7 @@ static void frame(int save)
         if(integer_scale){
             int sx=w/width,sy=h/height,k=sx<sy?sx:sy;if(k<1)k=1;
             dst.w=width*k;dst.h=height*k;dst.x=(w-dst.w)/2;dst.y=(h-dst.h)/2;
-        }else{int an=width==WIDE_WIDTH?16:4,ad=width==WIDE_WIDTH?9:3;
+        }else{int wide=width==WIDE_WIDTH||width==WIDE_INDOOR_WIDTH;int an=wide?16:4,ad=wide?9:3;
             if(w*ad>h*an){dst.w=h*an/ad;dst.x=(w-dst.w)/2;}else{dst.h=w*ad/an;dst.y=(h-dst.h)/2;}}
         SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
         SDL_RenderCopy(renderer,texture,NULL,&dst);
@@ -441,6 +450,7 @@ int main(int argc,char **argv)
     fprintf(stderr,"PIT: %.3f Hz, speed=%.2f, IRQ0=%llu, game_clock=%u\n",dos.timer.tick_rate_hz,game_speed,irq0_count,mem_read16(c,0x2580,0x1c20));
     fprintf(stderr,"HOST frames=%llu frame_ms=%.1f bitmap_calls=%llu bitmap_ms=%.1f clock_yield_ms=%.1f yields=%llu\n",frame_count,frame_ms,wide_calls,wide_ms,yield_ms,yield_count);
     fprintf(stderr,"HOST waiter=%s expanded_frames=%llu gameplay_fallback_frames=%llu\n",host_wait_precise()?"high-resolution":"SDL fallback",expanded_frames,wide_fallback_frames);
+    fprintf(stderr,"TRANSITION threshold_reads=%llu original_total=%llu applied_total=%llu\n",transition_waits,transition_original_ticks,transition_applied_ticks);
     host_wait_close();SDL_Quit();
     if(audio_record){
         uint32_t h[]={0x46464952,audio_bytes+36,0x45564157,0x20746d66,16,0x00010001,44100,88200,0x00100002,0x61746164,audio_bytes};
