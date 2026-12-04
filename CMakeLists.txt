@@ -47,3 +47,7 @@ add_test(NAME isolated_fast_transitions COMMAND transition_clock_selftest)
 add_executable(vga_selftest tests/vga_test.c src/recomp/ega.c)
 target_include_directories(vga_selftest PRIVATE src)
 add_test(NAME vga_latches_and_plane_writes COMMAND vga_selftest)
+add_executable(keyboard_boundary_selftest tests/keyboard_boundary_test.c src/recomp/dos_compat.c
+  src/recomp/ega.c src/recomp/hal/input.c src/recomp/hal/video.c src/recomp/hal/timer.c)
+target_include_directories(keyboard_boundary_selftest PRIVATE src src/recomp)
+add_test(NAME alphabet_input_during_idle_drain COMMAND keyboard_boundary_selftest)

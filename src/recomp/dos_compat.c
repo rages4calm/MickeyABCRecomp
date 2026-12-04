@@ -794,6 +794,22 @@ void bios_int10(CPU *cpu)
 
 /* ─── INT 16h - Keyboard BIOS ─── */
 
+static int preserve_idle_alphabet_key(CPU *cpu, uint16_t key)
+{
+    uint8_t ascii = (uint8_t)key;
+    if (!((ascii >= 'A' && ascii <= 'Z') || (ascii >= 'a' && ascii <= 'z')))
+        return 0;
+    /* After sampling input at 026A:2C8A, the alphabet loop drains the
+     * keyboard at 026A:2E20, even on frames where it accepted nothing.
+     * Leave a newly arrived letter for the very next original input sample.
+     * Other flush callers and frames that are already leaving the prompt
+     * retain their original behavior. */
+    return cpu->cs == 0x1811 &&
+           mem_read16(cpu, cpu->ss, cpu->sp) == 0x2e25 &&
+           mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2)) == 0x026a &&
+           mem_read16(cpu, cpu->ss, (uint16_t)(cpu->bp - 2)) == 0;
+}
+
 void bios_int16(CPU *cpu)
 {
     KeyboardState *ks = &g_dos->keyboard;
@@ -830,7 +846,7 @@ void bios_int16(CPU *cpu)
         /* Pump events before checking */
         if (g_dos->poll_events)
             g_dos->poll_events(g_dos->platform_ctx, g_dos, cpu);
-        if (keyboard_available(ks)) {
+        if (keyboard_available(ks) && !preserve_idle_alphabet_key(cpu, ks->keybuf[ks->head])) {
             cpu->ax = ks->keybuf[ks->head];
             cpu->flags &= ~FLAG_ZF;  /* Key available */
         } else {
