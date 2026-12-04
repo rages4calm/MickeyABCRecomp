@@ -19,9 +19,11 @@ public sealed class GameAdapter : JsonGameAdapterBase
                 OptionValue.From(Path.Combine(InstallRoot,"game_data","vga")),
                 "Use the shaded edition containing MICKPVGA.EXE. Apply this path, then run Setup to verify your files and build the game."),
             new("display.window", "Display", "Window size", OptionKind.Choice, OptionValue.From("1280x720"),
-                "The original picture keeps its 4:3 proportions inside wider windows.", Choices: new[]{new ChoiceItem("960x720","960 x 720"),new ChoiceItem("1280x720","1280 x 720"),new ChoiceItem("1920x1080","1920 x 1080")}),
+                "Expanded view uses 16:9 during play. Titles retain their original proportions.", Choices: new[]{new ChoiceItem("960x720","960 x 720"),new ChoiceItem("1280x720","1280 x 720"),new ChoiceItem("1920x1080","1920 x 1080")}),
             new("display.fullscreen", "Display", "Start fullscreen", OptionKind.Boolean, OptionValue.From(false), "F11 switches fullscreen during play."),
-            new("display.integer", "Display", "Integer scaling with square pixels", OptionKind.Boolean, OptionValue.From(false), "Off uses the original 4:3 screen shape. On uses whole pixel multiples."),
+            new("display.widescreen", "Display", "Expanded widescreen", OptionKind.Boolean, OptionValue.From(true), "Shows more original scenery without stretching Mickey. Turn off for the original 4:3 viewport."),
+            new("display.integer", "Display", "Integer scaling with square pixels", OptionKind.Boolean, OptionValue.From(false), "Off preserves the original pixel proportions. On uses whole pixel multiples."),
+            new("game.fast_transitions", "Game", "Faster screen transitions", OptionKind.Boolean, OptionValue.From(true), "Shortens screen wipes without changing music or voice rates. Ctrl+T toggles this during play."),
             new("game.speed", "Game", "Game speed", OptionKind.Choice, OptionValue.From("1"), "Speeds animation and music timing; voices retain their sample rate. Tab switches between 1x and 2x.",
                 Choices: new[]{new ChoiceItem("1","1x"),new ChoiceItem("1.5","1.5x"),new ChoiceItem("2","2x")}),
             new("audio.mute", "Audio", "Mute sound", OptionKind.Boolean, OptionValue.From(false), "Original FM music and digitized sound. Ctrl+M toggles mute during play.")
@@ -59,6 +61,8 @@ public sealed class GameAdapter : JsonGameAdapterBase
         var args=new List<string>{"--data",Path.Combine(InstallRoot,"game_data","vga"),"--window",Value(values,"display.window"),"--speed",Value(values,"game.speed")};
         if(bool.Parse(Value(values,"display.fullscreen")))args.Add("--fullscreen");
         if(bool.Parse(Value(values,"display.integer")))args.Add("--integer");
+        if(bool.Parse(Value(values,"display.widescreen")))args.Add("--widescreen");
+        if(!bool.Parse(Value(values,"game.fast_transitions")))args.Add("--slow-transitions");
         if(bool.Parse(Value(values,"audio.mute")))args.Add("--mute");
         return new(Engine,InstallRoot,args);
     }

@@ -1,0 +1,38 @@
+#include "wide.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define CHECK(x) do{if(!(x)){fprintf(stderr,"Wide compositor failed line %d: %s\n",__LINE__,#x);return 1;}}while(0)
+static void put16(CPU *c,unsigned a,unsigned v){c->mem[a]=v;c->mem[a+1]=v>>8;}
+static void put32(CPU *c,unsigned a,unsigned v){put16(c,a,v);put16(c,a+2,v>>16);}
+static void asset(CPU *c,unsigned a,unsigned stride,unsigned h,unsigned color){
+ unsigned size=14+16+stride*h*4;put32(c,a,size);put16(c,a+4,1);memcpy(c->mem+a+6,"back",4);put32(c,a+10,0);
+ put16(c,a+14,stride);put16(c,a+16,h);put16(c,a+26,0x0201);memset(c->mem+a+30,color,stride*h*4);
+}
+static void draw(CPU *c,unsigned a,int x,int y){
+ c->ip=0x54b;mem_write16(c,c->ss,c->sp+4,a&15);mem_write16(c,c->ss,c->sp+6,a>>4);
+ mem_write16(c,c->ss,c->sp+8,x);mem_write16(c,c->ss,c->sp+10,y);wide_observe(c);
+}
+int main(void){
+ CPU c={0};c.mem=calloc(1,MEM_SIZE);CHECK(c.mem);c.ss=0x1000;c.sp=0x8000;
+ mem_write16(&c,c.ss,0x3b72,0xa000);mem_write16(&c,c.ss,0x3b84,80);mem_write16(&c,c.ss,0x3b7a,0x4000);
+ mem_write16(&c,c.ss,0x3b8a,0);mem_write16(&c,c.ss,0x3b8c,320);mem_write16(&c,c.ss,0x3b80,0);mem_write16(&c,c.ss,0x3b82,200);
+ asset(&c,0x30000,80,200,1);asset(&c,0x50000,64,200,2);
+ wide_asset(&c,"UP0.PNS",0x30000,64030);wide_asset(&c,"UP1.PNS",0x50000,51230);
+ uint32_t *classic=malloc(320*200*4),*out=malloc(WIDE_WIDTH*200*4),pal[256];CHECK(classic&&out);
+ for(unsigned i=0;i<256;i++)pal[i]=0xff000000+i;
+ for(unsigned i=0;i<320*200;i++)classic[i]=0xff100000+i;
+ CHECK(!wide_compose(0,classic,pal,out));draw(&c,0x3000e,0,0);draw(&c,0x5000e,320,0);
+ CHECK(wide_compose(0,classic,pal,out));CHECK(out[0]==classic[0]);CHECK(out[319]==classic[319]);CHECK(out[320]==pal[2]);CHECK(out[425]==pal[2]);
+ draw(&c,0x3000e,-128,0);draw(&c,0x5000e,192,0);CHECK(wide_compose(0,classic,pal,out));
+ CHECK(out[52]==pal[1]);CHECK(out[53]==classic[0]);CHECK(out[372]==classic[319]);CHECK(out[373]==pal[2]);
+ draw(&c,0x3000e,-256,0);draw(&c,0x5000e,64,0);CHECK(wide_compose(0,classic,pal,out));
+ CHECK(out[105]==pal[1]);CHECK(out[106]==classic[0]);CHECK(out[425]==classic[319]);
+ asset(&c,0x70000,2,3,255);c.mem[0x70000+30]=3;draw(&c,0x7000e,-3,20);CHECK(wide_compose(0,classic,pal,out));
+ CHECK(out[20*WIDE_WIDTH+103]==pal[3]);CHECK(out[20*WIDE_WIDTH+104]==pal[1]);
+ mem_write16(&c,c.ss,0x3b8a,40);mem_write16(&c,c.ss,0x3b8c,80);draw(&c,0x3000e,-256,0);CHECK(wide_compose(0,classic,pal,out));CHECK(out[20*WIDE_WIDTH+103]==pal[3]);
+ mem_write16(&c,c.ss,0x3b8a,0);mem_write16(&c,c.ss,0x3b8c,8);draw(&c,0x3000e,-256,0);CHECK(wide_compose(0,classic,pal,out));CHECK(out[20*WIDE_WIDTH+103]==pal[1]);
+ // Presentation observes resources, never modifying the original game state.
+ unsigned char *saved=malloc(MEM_SIZE);CHECK(saved);memcpy(saved,c.mem,MEM_SIZE);wide_observe(&c);CHECK(!memcmp(saved,c.mem,MEM_SIZE));
+ free(saved);free(classic);free(out);free(c.mem);puts("ok: expanded artwork, edge clamping, native center, alpha, dirty clips, and read-only observation");return 0;
+}

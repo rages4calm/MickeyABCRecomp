@@ -1,116 +1,78 @@
-# Mickey’s ABC’s: A Day at the Fair — native recomp
+# Mickeyâ€™s ABCâ€™s: A Day at the Fair â€” native recomp
 
-A Windows native static recompilation built with
-[pcrecomp](https://github.com/sp00nznet/pcrecomp), with the original shaded
-artwork, a Companion launcher, and recomp-launcher installer integration.
+A Windows native static recompilation built with [pcrecomp](https://github.com/sp00nznet/pcrecomp), preserving the shaded artwork and colors in [the owner's reference video](https://www.youtube.com/watch?v=b_kUSpgKZn0).
 
-**Development preview.** The reference is the artwork and colors in
-[this gameplay video](https://www.youtube.com/watch?v=b_kUSpgKZn0). That package
-uses `MICKPVGA.EXE`; the different 16-color `MICKEY.EXE` package is not the target.
-There is no printed-manual code puzzle at startup.
+Includes expanded widescreen, faster screen transitions, native FM and digitized sound, and a Companion launcher. There is no printed-manual code puzzle at startup. **Development preview:** see the validation limits below.
 
-## Companion preview download
+## Download and play
 
-The Windows preview ZIP on the [Releases page](https://github.com/rages4calm/MickeyABCRecomp/releases)
-contains the Companion and the build sources. Extract the whole ZIP to a
-writable folder, then open `Play.cmd`. Choose your original shaded game folder
-or ZIP under **Game files**, press **Apply**, and run **Setup**. Once ready,
-press **Play**. You do not need Git for this package.
+1. Download the **Windows-x64 preview ZIP** from [Releases](https://github.com/rages4calm/MickeyABCRecomp/releases). Extract the entire ZIP to a writable folder and open **Play.cmd**.
+2. In Companion, choose your original game folder or ZIP under **Game files**, then press **Apply**.
+3. Run **Setup**. It verifies your files and builds the native game locally. Press **Play** when ready.
 
-The preview does not bundle original game files or a precompiled game. The
-first setup builds the native executable locally. This remains a development
-preview while activity coverage, timing, and expanded widescreen are improved.
+Use the shaded edition containing **MICKPVGA.EXE**, **SB15.DRV**, and their matching assets. The different 16-color **MICKEY.EXE** package is not supported by this visual target. This [edition reference](https://www.myabandonware.com/game/mickey-s-abc-s-a-day-at-the-fair-3dr) helps identify the files; availability does not grant redistribution rights. You must supply the original files.
 
-## Build and play from source on Windows
+The preview ZIP includes Companion and the complete pinned build sources. **Git is not required.** It contains no original game assets, generated game code, or precompiled game executable. First setup needs an Internet connection and several minutes; it downloads about 270 MB of checksum-pinned portable build tools, plus a .NET SDK if building Companion from source without one. No system-wide compiler installation is required.
 
-1. Install [Git](https://git-scm.com/downloads/win), then obtain the source:
-   ```powershell
-   git clone --recurse-submodules https://github.com/rages4calm/MickeyABCRecomp.git
-   cd MickeyABCRecomp
-   ```
-2. Bring the original shaded DOS game files. Setup accepts an extracted game
-   folder or a ZIP containing `MICKPVGA.EXE`, `SB15.DRV`, and its matching assets.
-   This [edition reference](https://www.myabandonware.com/game/mickey-s-abc-s-a-day-at-the-fair-3dr)
-   helps identify the package. Its availability is not a redistribution license.
-3. Run:
-   ```powershell
-   .\Setup.cmd "C:\Games\MickeyABC"
-   # Or: .\Setup.cmd "C:\Downloads\MickeyABC.zip"
-   ```
-4. Open `Play.cmd`. The Companion handles settings and starts the native game.
+To update, extract a new preview into a new folder, select your original files again, and run Setup. Keep the previous folder until the new build works. Original files and Companion preferences remain local.
 
-Setup verifies all original assets against `asset-manifest.json`, downloads
-checksum-pinned portable build tools into your local app-data cache, translates
-the executable to C, and compiles it locally. No system-wide compiler install
-is required. The first build needs an Internet connection, several minutes,
-and roughly 270 MB of tool downloads, plus a .NET SDK if none is installed.
-The game files, generated C, and resulting game executable stay on your machine.
+## Build from source
 
-If you already cloned without submodules, run `git submodule update --init --recursive`.
-GitHub’s ordinary source ZIP omits submodules; use the recursive clone or the
-recomp-launcher installer. Setup rejects a different edition before replacing
-an existing imported game folder.
+Install [Git](https://git-scm.com/downloads/win), then:
+
+```powershell
+git clone --recurse-submodules https://github.com/rages4calm/MickeyABCRecomp.git
+cd MickeyABCRecomp
+.\Setup.cmd "C:\Games\MickeyABC"
+# A ZIP path also works:
+# .\Setup.cmd "C:\Downloads\MickeyABC.zip"
+.\Play.cmd
+```
+
+If you already cloned without submodules, run `git submodule update --init --recursive`. GitHub's automatic source ZIP omits dependencies; use the release preview ZIP or a recursive clone. Setup rejects a different game edition before replacing the active import, and verifies all 102 required files against `asset-manifest.json`.
 
 ## Controls and settings
 
-Gameplay uses the keyboard, as the original did. Controller support is outside
-this project’s scope. Mouse input is used for the native settings menu.
+Gameplay uses the keyboard. Mouse input operates the native settings menu. Controller support is outside this project's scope.
 
 | Key | Action |
 |---|---|
 | Letters | Original alphabet activities |
-| F10 | Native settings menu |
+| F10 | Settings menu |
 | F11 | Toggle fullscreen |
 | Tab | Toggle 1x / 2x game speed |
 | Ctrl+M | Toggle mute |
 | Ctrl+I | Toggle integer scaling |
+| Ctrl+T | Toggle faster screen wipes |
 | Pause | Pause / resume |
-| F12 | Save a timestamped screenshot under `work/screenshots` |
+| F12 | Timestamped screenshot in `work/screenshots` |
 
-The Companion offers window size, fullscreen, scaling, game speed, mute,
-and original-file import/setup. Default presentation preserves the original
-4:3 screen shape. Wide windows are supported; **expanded-scene widescreen is
-not implemented yet**. The speed control currently changes the shared game/music clock; digitized
-voices keep their sample rate. Increasing presentation frame rate does not
-invent new original animation frames.
+**Expanded widescreen** shows additional original scenery at 16:9. The original 320-pixel picture and character proportions are preserved; side artwork comes from the imported game's resident tiles and bitmap draws. Titles and case selection remain 4:3. Turn it off for the original viewport. F10 cycles picture modes during play. Optional integer scaling uses square pixels.
+
+**Faster screen transitions** shortens simulation-frozen wipes without changing music or voice rates. The separate **Game speed** setting changes animation and music timing; digitized voices retain their original sample rate. Presentation targets 60 Hz while retaining the original animation frames.
+
+Letter banners and sprites use the original artwork. Correct VGA register readback and latch operations fix the broken-looking letters and striped sprites seen in earlier development captures. Nearest-neighbor scaling preserves pixel edges.
 
 ## How this works
 
-`tools/lift_mickey.py` unpacks the supported DOS executable ahead of time,
-relocates it, discovers basic blocks, and uses pcrecomp to emit native C.
-Calls and returns retain the original 16-bit stack behavior. SDL2 supplies
-presentation and keyboard input; native compatibility code supplies the DOS,
-BIOS, VGA, PIT, AdLib, and Sound Blaster boundaries. ymfm supplies YM3812 synthesis.
+`tools/lift_mickey.py` unpacks the supported executable ahead of time, relocates it, discovers native basic blocks, and uses pcrecomp to emit C. Calls and returns preserve the original 16-bit stack behavior. SDL2 supplies presentation and keyboard input. Native compatibility code supplies DOS, BIOS, VGA, PIT, AdLib, and Sound Blaster boundaries; ymfm supplies YM3812 synthesis.
 
-There is no runtime x86 interpreter or JIT fallback. A missing code target or
-changed static code stops with a diagnostic and requires a new ahead-of-time
-build. Generated game code and original assets are deliberately ignored by Git.
+There is **no runtime x86 interpreter or JIT fallback**. Missing static targets or changed code stop with a diagnostic and require a new ahead-of-time build. Generated translations, original assets, and game executables stay ignored by Git.
 
-## Validation and current limits
+## Validation and limits
 
-CPU arithmetic/flags tests, compiled-block comparisons against Unicorn, and
-DSP/DMA/PCM interrupt regression checks are available. Route smoke tests are
-bounded and run with dummy video/audio drivers. A timeout without a missing
-code target is not proof that every intended input reached an activity.
-Scene changes and captures must be reviewed separately. Full activity coverage,
-human audio listening, expanded widescreen, and a clean-machine installer pass
-remain release qualification work. See [VALIDATION.md](VALIDATION.md).
+All 26 house and 26 fair letter routes completed in uppercase and lowercase with expanded view: **104 acknowledged and completed routes**, verified destination scenes, and no missing static targets. The harness waits for the original input loop, verifies actual keyboard consumption, and waits for the game to return. Older fixed-delay scans could lose inputs and are superseded.
+
+Eight native regression suites and 96 deterministic compiled-block comparisons against Unicorn pass. Native title, house, fair and letter banners are visually reviewed separately from route coverage. Companion setup and launch are checked through its actual adapter; six pages are captured on an invisible Windows desktop. Routine automation uses silent dummy drivers and sends no physical input. See [VALIDATION.md](VALIDATION.md) for reproducible checks and evidence boundaries.
+
+Human audio listening, a full manual playthrough, exhaustive animation review, physical GPU/display validation, and clean-machine installation remain unqualified. Automated completion does not prove every frame or sound is perfect.
 
 ## Launchers
 
-`launcher/launcher.json` describes the sp00nznet recomp-launcher installer.
-The pinned workflow builds a Windows installer which obtains source and build
-tools, asks for your game folder, runs the same setup, and leaves `Play.cmd`.
-It opens the Companion when playing. The all-games catalog requires a separate
-upstream listing; this repository does not claim it is already listed.
+Companion handles original-file import, local setup, settings, and Play. `launcher/launcher.json` also supports the separate [sp00nznet recomp-launcher](https://github.com/sp00nznet/recomp-launcher) installer, built through a pinned upstream workflow.
 
-`recomplauncher.json` supplies the separate community RecompLauncher manifest.
-The manifest validates against the upstream SDK schema. Managed Companion
-preferences use `{data}/companion`; an actual client installation has not yet
-been qualified. Neither launcher bundles or
-automatically downloads the original game.
+`recomplauncher.json` validates against the [community RecompLauncher SDK](https://github.com/elripalda/RecompLauncher-SDK). It launches Companion and stores managed preferences under `{data}/companion`. An actual community client installation and either public catalog listing are not claimed. Neither launcher automatically downloads the original game.
 
 ## License
 
-Project source: MIT. Third-party credits and licenses: [NOTICE.md](NOTICE.md).
-Original game content retains its original rights and is not included.
+Project source: MIT. Third-party credits and full licenses: [NOTICE.md](NOTICE.md) and `licenses/`. Original game content retains its original rights and is not included.

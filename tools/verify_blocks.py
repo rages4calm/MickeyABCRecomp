@@ -1,5 +1,7 @@
 """Differential-test whole compiled blocks, including real x86 control flow."""
 import hashlib
+import argparse
+import os
 import json
 from pathlib import Path
 import random
@@ -14,6 +16,7 @@ NAMES='AX BX CX DX SI DI BP SP CS DS ES SS IP EFLAGS'.split()
 REGS=[getattr(X,'UC_X86_REG_'+n) for n in NAMES]
 SKIP={'int','in','out','insb','insw','outsb','outsw','hlt','div','idiv','into','cli','sti','popf','iret','les','lds','bound','daa','das','aaa','aas','mul','imul','rcl','rcr','shl','shr','sar','rol','ror'}
 def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--exe');args=ap.parse_args()
     base=(ROOT/'generated/image.bin').read_bytes()
     catalog=json.loads((ROOT/'generated/catalog.json').read_text())
     rng=random.Random(0xabc1992)
@@ -35,9 +38,9 @@ def main():
         rr=[c.reg_read(reg)&65535 for reg in REGS]
         expected.append((rr,bytes(c.mem_read(0,SIZE))))
         cases.append(b);raw.append(struct.pack('<14H',*r)+base)
-    engine=ROOT/'Game/MickeyABC.exe'
+    engine=ROOT/args.exe if args.exe else ROOT/'Game/MickeyABC.exe'
     if not engine.exists():engine=ROOT/'build/MickeyABC.exe'
-    proc=subprocess.run([str(engine),'--verify-batch'],cwd=ROOT,input=struct.pack('<I',len(cases))+b''.join(raw),stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    proc=subprocess.run([str(engine),'--verify-batch'],cwd=ROOT,env=dict(os.environ,PATH=str(ROOT/'Game')+os.pathsep+os.environ.get('PATH','')),creationflags=(0x08004000 if os.name=='nt' else 0),input=struct.pack('<I',len(cases))+b''.join(raw),stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     stride=4+28+SIZE
     if proc.returncode or len(proc.stdout)!=stride*len(cases):
         raise SystemExit(f'Native verifier failed: {proc.returncode}, bytes={len(proc.stdout)}, {proc.stderr.decode(errors="replace")}')

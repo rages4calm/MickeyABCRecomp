@@ -1,111 +1,136 @@
 # Validation
 
-Tests must not interfere with the owner's desktop. Routine native runs use
-both SDL dummy drivers, time limits, scripted keyboard input, captured files,
-and retained logs under ignored `work/` or `.local/` paths.
+## Isolation
 
-Real Companion rendering uses `tools/hidden_run.py`. It creates a separate
-Windows desktop, never switches the input desktop, supplies scratch settings,
-and records isolation details. No physical mouse, keyboard, or controller
-input is used. Other projects are read-only references.
+Routine runs use `SDL_VIDEODRIVER=dummy`, `SDL_AUDIODRIVER=dummy`, bounded
+deadlines, scripted keyboard events, and below-normal process priority. They
+never send physical input or play audible sound. Private captures and logs stay
+under ignored `work/` and `.local/` directories.
 
-## CPU and sound
+Windows rendering and Companion page tests use `tools/hidden_run.py`. It creates
+a separate invisible desktop and never calls SwitchDesktop. Renderer tests use
+the Windows video driver only inside that desktop, dummy audio, and scratch
+preferences. Other projects are read-only references.
+
+## Regression and CPU checks
 
 ```powershell
 $env:PATH=(Resolve-Path Game).Path+';'+$env:PATH
 $env:SDL_VIDEODRIVER='dummy'
 $env:SDL_AUDIODRIVER='dummy'
-# Use ctest from the portable CMake toolchain if not on PATH.
 ctest --test-dir .local/player-build --output-on-failure
 python tools/verify_blocks.py
 ```
 
-The CPU self-test covers arithmetic and flags (217 checks). The native block
-probe compares 96 deterministic compiled blocks against Unicorn x86-16,
-including registers, defined flags, memory, and control flow. It excludes I/O,
-REP, undefined-flag cases, and 16-bit stack-wrap cases Unicorn does not model
-correctly. Sound Blaster checks cover DSP reset, DMA sample order including the
-last sample, and one-shot IRQ delivery. PIC regression checks cover masks, fixed priority,
-and EOI, preventing delivery of the same IRQ before it is acknowledged.
-These are not whole-game proofs.
+Use CTest from the downloaded portable CMake toolchain if it is not on PATH.
+Eight suites cover:
 
-## Actual Companion launch
+| Check | Evidence boundary |
+|---|---|
+| CPU arithmetic and flags | 217 checks from pcrecomp's runtime self-test |
+| Sound Blaster | DSP reset, PCM sample order including the final sample, one-shot IRQ |
+| PIC | Interrupt masks, fixed priority, in-service state, EOI |
+| PIT | Fractional phase and coalesced pending edges |
+| Memory bridge | Hook address range and 16-bit segment-offset wrapping |
+| Expanded compositor | Added original pixels, central framebuffer identity, camera bounds, transparency, dirty clipping, read-only guest state |
+| Fast transitions | Frozen-clock acceleration, unchanged ordinary clock, unsigned wrap |
+| VGA | Register readback, four-plane latches, write/read modes, map masks, chain-4 addressing |
+
+The compiled-block probe compares 96 deterministic native blocks with Unicorn
+x86-16: registers, defined flags, memory, and control flow. It excludes I/O,
+REP, undefined-flag cases, and stack-wrap cases Unicorn does not model correctly.
+This is CPU conformance evidence, not a proof of every original instruction.
+
+## All alphabet routes
+
+```powershell
+python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case upper --output work/release2-upper
+python tools/smoke_activities.py --area all --jobs 4 --widescreen --letter-case lower --output work/release2-lower
+```
+
+Use fresh output directories. The native harness waits at the original letter
+input routine, records injection and actual BIOS consumption, and waits until
+the original game returns to its input loop. House runs wake Mickey first;
+fair runs wake him and complete the F travel route before the target letter.
+Each route checks a reviewed 320-pixel scene band by SHA-256 to confirm its
+intended area, even inside the expanded framebuffer. With widescreen requested,
+the area prelude must also be at least 426 pixels wide.
+
+The release checks cover 26 house and 26 fair letters in each case mode:
+104 acknowledged and completed routes, verified destinations, and no missing
+static targets. Reports are `work/release2-upper/report.json` and
+`work/release2-lower/report.json`. A return to the input loop qualifies route
+completion; it does not certify every animation frame or educational interaction.
+
+Earlier fixed-delay scans could discard keys during animations and accidentally
+remain in the bedroom. They are superseded and do not qualify fair coverage.
+
+## Readability, colors and rendering
+
+The visual reference is the owner's shaded-artwork gameplay video:
+https://www.youtube.com/watch?v=b_kUSpgKZn0 . Native title, house, fair, and word
+banners are compared with that reference, separately from route success.
+
+The readability report exposed an actual VGA bridge defect: indexed register
+reads returned open-bus values, and 256-color memory accesses bypassed the latch
+pipeline. Correct register readback and VGA read/write semantics restore the
+word banners and scrolling sprites. The RADIO sequence was reviewed before and
+after the fix against video seconds 54â€“64; QUILT, ZIPPER and X-RAY are checked
+as additional examples. Final captures are reviewed at display size, not only
+as small contact-sheet thumbnails. Black images never qualify visible play.
+
+Presentation targets 60 Hz; this does not invent new original animation frames.
+Expanded mode composes 426x200 from the original 320-pixel framebuffer plus
+resident original side artwork, with 16:9 presentation and unchanged character
+proportions. Titles and case selection remain 4:3. Wider windows preserve those
+aspects. Integer square-pixel scaling is optional.
+
+Private high-resolution waits avoid changing a system-wide timer setting.
+The independent fast-wipe setting changes only explicitly frozen transition
+clock reads. The separate game-speed setting also changes music timing; voices
+retain their original sample rate. Native frame and bitmap timings are logged;
+GPU/display smoothness on the owner's physical screen is not qualified.
+
+## Companion, import and package
 
 ```powershell
 dotnet run --project tests/CompanionProbe -- .local/companion-probe-fresh
 python tools/hidden_run.py --output .local/ui-probe-fresh --timeout 25 -- Companion/mickey-abc.Companion.exe --smoke-test .local/ui-probe-fresh/pages
 ```
 
-The launch probe saves and reloads actual adapter settings, obtains its real
-launch plan, runs the native executable with dummy drivers and a three-second
-limit, checks the original executable hash is unchanged, and captures the
-title. The rendered-page probe captures all six Companion pages on a separate
-desktop. The output directories must be fresh.
+The actual adapter probe persists settings, checks readiness, obtains the real
+launch plan and boots the native title with dummy drivers and a three-second
+limit. It verifies that the imported executable hash is unchanged. A separate
+probe renders all six Companion pages on an invisible desktop.
 
-## Route and visual qualification
+The importer verifies 102 supported files. The different 16-color edition is
+rejected before changing the active import. Release ZIP validation extracts to
+a fresh path containing spaces and uses the actual Companion adapter to import,
+build and launch locally without a Git checkout. Cached verified tool downloads
+are available on this development host; this is not clean-machine validation.
 
-`tools/smoke_activities.py` is a development route scanner, not a completion
-certificate. Its scripted input timing must be checked against captured scenes.
-The initial house/fair scans completed without static misses, but inspection
-showed the fair runs were still in the bedroom; that evidence does not qualify
-the fair or all activities. Inputs during animations can be discarded by the
-original game. Preserve this distinction in release notes.
+The community `recomplauncher.json` validates against the upstream SDK schema.
+The separate sp00nznet installer is built through its pinned upstream workflow.
+An actual community client installation and either public catalog listing are
+not claimed.
 
-Native `--capture-dir` records periodic BMPs during a bounded headless run;
-create the output directory first. `--trace-input` records injection times.
-Review the captures and confirm the intended scene/activity before calling a
-route covered. A black capture never qualifies visible gameplay.
+## Audio scope
 
-Audio can be recorded to WAV with `--record-audio`. Buffer/sample counters and
-nonzero PCM prove data flow; they do not prove correct pitch, timing, or human
-listening quality. No physical audio output is used in automated tests.
-
-## Import and setup
-
-The importer was checked with the supported shaded ZIP (102 matching files)
-and the owner's different EGA directory. The different edition was rejected
-without changing the active imported executable. A pinned portable toolchain
-build and self-contained Companion publish succeeded on the development host.
-This is not a clean-machine Windows installer qualification.
+`--record-audio file.wav` captures native FM/PCM data without physical output.
+Nonzero samples and buffer/IRQ counters prove data flow, not human listening
+quality, speaker balance, or exhaustive pitch/timing fidelity. Human listening
+and a full manual playthrough remain release limitations.
 
 ## Publication boundary
 
-Before publishing, inspect staged paths and run:
+Inspect staged paths and run before publishing:
 
 ```powershell
 python tools/pcrecomp/tools/audit_repo.py .
 ```
 
-Never track original assets, generated translations, game executables, private
-captures, or saved game data. Source metadata and hashes are distributable
-project inputs; they do not grant a license to redistribute the original game.
-
-## Development preview evidence (December 4, 2026)
-
-- Fresh recursive clone of the public repository completed every setup step,
-  imported verified files, built native C, packed the shared SDK, and published
-  the self-contained Companion. Its native executable then completed a bounded
-  title boot. Tool caches and the existing .NET SDK were available.
-- The native fair entry was reviewed after the keyboard F route traversed the
-  kitchen and living room. This qualifies that route’s visible destination,
-  not every fair activity.
-- Bounded C switch-table discovery raised the translated set to 12,329 blocks
-  with zero lowering errors. The lifter now rejects unsupported lowering before
-  producing a build rather than accepting a diagnostic stub.
-- Three native regression suites and 96 compiled-block reference comparisons
-  passed after the PIC mask/priority/EOI fixes.
-- GitHub’s Windows installer build completed successfully. Running that installer
-  through a new user installation remains separate qualification work.
-
-The Git-free Companion package was extracted into a path containing spaces.
-A copy of the actual adapter probe inside that package applied an original-file
-source path, called `SetupAsync`, verified readiness, and launched the newly
-built native executable headlessly. It passed with the original executable
-unchanged. The package contains zero original files, generated game files, or
-native game executables; its Companion and source are the bootstrap.
-
-All 26 refreshed house scans completed without static misses. Four attempted
-fair-letter scans also exited successfully, but their captures showed home
-activities: the prelude F input arrived too early. They are explicitly excluded
-from fair-activity qualification. The separate reviewed fair-entry route remains
-the valid evidence for reaching that area.
+Never track original assets, generated translations, native game executables,
+private captures, or saved data. The package builder checks paths and original
+file hashes, and records the committed source identity and ZIP SHA-256. The
+public preview contains owned source, pinned dependency source, and Companion;
+players import original files and build their native game locally.

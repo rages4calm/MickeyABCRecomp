@@ -10,7 +10,9 @@ void    ega_dump(const char *path);
 void    ega_render(uint32_t *out);          /* 640x350 RGBA of the shown page */
 void    ega_attr_reset(void);
 void    ega_set_palette(int reg, uint8_t v);
-#endif
 void ega_render_size(uint32_t *out, int width, int height);
 void ega_render_vga(uint32_t *out, const uint32_t *palette, int width, int height);
 void ega_set_format(uint8_t mode);
+
+uint16_t ega_display_start(void);
+#endif

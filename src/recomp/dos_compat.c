@@ -802,6 +802,17 @@ void bios_int16(CPU *cpu)
     if (trace)
         fprintf(stderr, "[int16] AH=%02X avail=%d\n", cpu->ah, keyboard_available(ks));
 
+    if(getenv("MICKEY_KEYTRACE")){
+        static uint32_t seen[128];static unsigned count;
+        uint16_t ret=mem_read16(cpu,cpu->ss,cpu->sp),seg=mem_read16(cpu,cpu->ss,(uint16_t)(cpu->sp+2));
+        uint16_t ret2=mem_read16(cpu,cpu->ss,(uint16_t)(cpu->sp+4)),seg2=mem_read16(cpu,cpu->ss,(uint16_t)(cpu->sp+6));
+        uint32_t key=((uint32_t)seg<<16)|ret;unsigned i=0;for(;i<count&&seen[i]!=key;i++){}
+        if((cpu->ah==0&&keyboard_available(ks))||i==count){
+            extern unsigned native_uptime(void);
+            fprintf(stderr,"KEYTRACE t=%u AH=%02X available=%d caller=%04X:%04X outer=%04X:%04X state60=%04X\n",native_uptime(),cpu->ah,keyboard_available(ks),seg,ret,seg2,ret2,mem_read16(cpu,0x2580,0x60));
+            if(i==count&&count<128)seen[count++]=key;
+        }
+    }
     switch (cpu->ah) {
     case 0x00: /* Read key (blocking) */
     case 0x10: /* Extended read key */
@@ -811,6 +822,7 @@ void bios_int16(CPU *cpu)
                 g_dos->poll_events(g_dos->platform_ctx, g_dos, cpu);
         }
         cpu->ax = keyboard_read(ks);
+        { extern void native_key_consumed(uint16_t key);native_key_consumed(cpu->ax); }
         break;
 
     case 0x01: /* Check for key */
@@ -1012,6 +1024,8 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
         if (g_host_pump) g_host_pump();
         return video_port_read(&ds->video, port);
     }
+    if(port==0x3c4||port==0x3c5||port==0x3ce||port==0x3cf||port==0x3d4||port==0x3d5)
+        return ega_port_read(port);
 
     /* VGA DAC read */
     if (port == 0x3C9) {

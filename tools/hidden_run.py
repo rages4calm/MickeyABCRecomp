@@ -37,6 +37,7 @@ def run(args,cwd,output,timeout=60,extra_env=None):
     desk=U.CreateDesktopW(name,None,None,0,0x10000000,None)
     if not desk:raise ctypes.WinError(ctypes.get_last_error())
     env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',MICKEY_COMPANION_DATA=str(output/'preferences'))
+    env['PATH']=str(Path(__file__).resolve().parents[1]/'Game')+os.pathsep+env.get('PATH','')
     if extra_env:env.update(extra_env)
     started=time.monotonic();code=W.DWORD(1)
     pi=Process()
@@ -46,7 +47,7 @@ def run(args,cwd,output,timeout=60,extra_env=None):
             si=Startup();si.cb=ctypes.sizeof(si);si.desktop=name;si.flags=0x100;si.stdout=si.stderr=handle
             block=ctypes.create_unicode_buffer(''.join(k+'='+v+'\0' for k,v in sorted(env.items()))+'\0')
             command=ctypes.create_unicode_buffer(subprocess.list2cmdline([str(x) for x in args]))
-            if not K.CreateProcessW(None,command,None,None,True,0x400,block,str(cwd),ctypes.byref(si),ctypes.byref(pi)):
+            if not K.CreateProcessW(None,command,None,None,True,0x08004400,block,str(cwd),ctypes.byref(si),ctypes.byref(pi)):
                 raise ctypes.WinError(ctypes.get_last_error())
             if K.WaitForSingleObject(pi.process,int(timeout*1000))!=0:
                 K.TerminateProcess(pi.process,124);raise subprocess.TimeoutExpired(args,timeout)

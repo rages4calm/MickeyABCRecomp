@@ -1,0 +1,22 @@
+{
+  "house": {
+    "band": [
+      0,
+      0,
+      320,
+      32
+    ],
+    "sha256": "292018e76b2be3ef7ee84019630b7e79f4bcd4f81bdffc29f8083a8e8d5c7be3",
+    "description": "Reviewed native bedroom after wake-up"
+  },
+  "fair": {
+    "band": [
+      0,
+      0,
+      320,
+      32
+    ],
+    "sha256": "f048f6d41ecaa5107b5800cd9383af96780b7a3dfacd5bc17e4f1ae188b3cea2",
+    "description": "Reviewed native fair entry after F"
+  }
+}

@@ -1,0 +1,9 @@
+#ifndef MICKEY_WIDE_H
+#define MICKEY_WIDE_H
+#include "recomp/cpu.h"
+#define WIDE_WIDTH 426
+void wide_asset(CPU *cpu,const char *name,uint32_t address,uint32_t size);
+void wide_observe(CPU *cpu);
+int wide_compose(uint16_t page,const uint32_t *classic,const uint32_t *palette,uint32_t *out);
+int wide_scene_active(void);
+#endif

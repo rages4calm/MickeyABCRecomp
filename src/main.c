@@ -6,23 +6,30 @@
 #include "soundblaster.h"
 #include "menu.h"
 #include "pic.h"
+#include "pit_clock.h"
+#include "wide.h"
+#include "host_wait.h"
+#include "transition_clock.h"
 #include <SDL.h>
 #include <string.h>
 #include <io.h>
 #include <fcntl.h>
 #include <direct.h>
 #include <time.h>
+#include <math.h>
+#include <windows.h>
 
 static CPU cpu_state;
 static DosState dos;
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
-static Uint32 started, last_frame, duration;
-static int headless, status, width=320, height=200;
+static Uint32 started,duration;
+static int headless,offline_audio,status,width=320,height=200;
 static _Atomic int muted,paused;
 static int integer_scale,menu_open,menu_selected,hidden;
-static int start_fullscreen;
+static int start_fullscreen,widescreen;
+static int fast_transitions=1;
 static int window_w=1280,window_h=720;
 static double game_speed=1.0;
 static unsigned long long blocks;
@@ -31,19 +38,88 @@ static const char *shot="work/latest.bmp", *keys="";
 static Uint32 next_key;
 static const char *capture_dir;
 static Uint32 capture_ms=2000,next_capture;
-static int trace_input;
-static double next_irq, bios_time;
-static unsigned long long irq0_count;
+static int trace_input,clock_trace,wide_trace;
+static const char *activities="",*scenario_dir;
+static unsigned activity_count,activity_done,wait_serial,last_activity_wait;
+static char active_letter;
+static FILE *scenario_log;
+static double bios_time,next_frame;
+static PitClock pit_clock;
+static Uint64 performance_origin,performance_hz;
+static double host_now(void){return started+(SDL_GetPerformanceCounter()-performance_origin)*1000.0/performance_hz;}
+static unsigned long long irq0_count,frame_count,wide_calls,yield_count;
+static double frame_ms,wide_ms,yield_ms;
+static unsigned long long expanded_frames,wide_fallback_frames;
+static int expanded_seen;
+unsigned native_uptime(void){return SDL_GetTicks()-started;}
+static uint32_t poll_caller[3],poll_tick[3];
+static unsigned poll_streak[3];
+static void clock_yield(CPU *c){
+    int should_yield=EGA_BUILD;
+    if(!EGA_BUILD){
+        unsigned index=c->ip==0x093e?0:(c->ip==0x0945?1:2);
+        uint16_t offset=index==2?0x1c24:0x1c20;
+        uint32_t tick=mem_read32(c,0x2580,offset);
+        uint32_t caller=mem_read16(c,c->ss,c->sp)|((uint32_t)mem_read16(c,c->ss,(uint16_t)(c->sp+2))<<16);
+        if(clock_trace){
+            static unsigned last;unsigned now=native_uptime();if(now-last>=1000){last=now;
+                fprintf(stderr,"CLOCK t=%u get=%04X tick=%u game=%u bios=%u divisor=%u freeze=%u callback=%u vector=%04X:%04X hz=%.3f irq=%llu mask=%02X can0=%d\n",now,c->ip,tick,mem_read32(c,0x2580,0x1c20),mem_read32(c,0x2580,0x1c24),mem_read16(c,0x2580,0x1c2c),mem_read8(c,0x2580,0x1c35),mem_read8(c,0x2580,0x1c34),mem_read16(c,0,0x22),mem_read16(c,0,0x20),dos.timer.tick_rate_hz,irq0_count,native_pic_mask(),native_pic_can_deliver(0));}
+        }
+        // The guest uses the same accessor both for ordinary timestamps and
+        // tight wait loops. Its callback-in-progress guard identifies ISR work.
+        if(caller==poll_caller[index]&&tick==poll_tick[index]&&!mem_read8(c,0x2580,0x1c34))should_yield=++poll_streak[index]>=3;
+        else poll_streak[index]=0;
+        poll_caller[index]=caller;poll_tick[index]=tick;
+    }
+    if(should_yield){yield_count++;Uint64 t=SDL_GetPerformanceCounter();host_wait_ms(1);yield_ms+=(SDL_GetPerformanceCounter()-t)*1000.0/performance_hz;}
+}
 static void audio(void *ud,Uint8 *stream,int len);
-static Uint32 last_audio;
+static uint64_t headless_audio_frames;
 static FILE *audio_record;
 static uint32_t audio_bytes;
 static uint32_t *profile_hits;
+static const char *asset_dump;
+static int blit_trace;
+static char asset_name[64];
+static unsigned asset_serial;
+void native_asset_begin(CPU *c){
+    uint16_t name=mem_read16(c,c->ss,(uint16_t)(c->sp+4));unsigned n=0;
+    for(;n<sizeof asset_name-1;n++){unsigned ch=mem_read8(c,c->ds,(uint16_t)(name+n));if(!ch)break;asset_name[n]=(ch>='a'&&ch<='z')?(char)(ch-'a'+'A'):((ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='-'||ch=='_'||ch=='.'?(char)ch:'_');}
+    asset_name[n]=0;
+}
+void native_asset_end(CPU *c){
+    uint32_t address=seg_off(c->dx,c->ax);if(!address||address+4>=MEM_SIZE)return;
+    uint32_t size=mem_read32(c,c->dx,c->ax);if(size<6||size>MEM_SIZE-address)return;
+    wide_asset(c,asset_name,address,size);
+    if(asset_dump){
+        fprintf(stderr,"ASSET %s pointer=%04X:%04X linear=%05X\n",asset_name,c->dx,c->ax,address);
+        char path[1024];snprintf(path,sizeof path,"%s/%03u-%s.bin",asset_dump,asset_serial++,asset_name);
+        FILE *f=fopen(path,"wb");if(f){fwrite(c->mem+address,1,size,f);fclose(f);}
+    }
+}
+static void trace_blit(CPU *c){
+    static unsigned lines;static uint32_t previous;static int oldx,oldy;
+    if(lines>=2000)return;
+    uint16_t off=mem_read16(c,c->ss,(uint16_t)(c->sp+4)),seg=mem_read16(c,c->ss,(uint16_t)(c->sp+6));
+    uint32_t a=seg_off(seg,off);if(a+16>=MEM_SIZE)return;
+    unsigned stride=mem_read16(c,seg,off),h=mem_read16(c,seg,(uint16_t)(off+2));if(stride<64||stride>320||h<150||h>400)return;
+    int x=(int16_t)mem_read16(c,c->ss,(uint16_t)(c->sp+8)),y=(int16_t)mem_read16(c,c->ss,(uint16_t)(c->sp+10));
+    if(c->ip==0x0568||c->ip==0x07ea){x=(int16_t)mem_read16(c,seg,(uint16_t)(off+8));y=(int16_t)mem_read16(c,seg,(uint16_t)(off+10));}
+    else if(c->ip==0x0528||c->ip==0x07aa){x-=(int16_t)mem_read16(c,seg,(uint16_t)(off+4));y-=(int16_t)mem_read16(c,seg,(uint16_t)(off+6));}
+    if(previous==a&&oldx==x&&oldy==y)return;previous=a;oldx=x;oldy=y;lines++;
+    fprintf(stderr,"BLIT t=%u ip=%04X src=%05X w=%u h=%u x=%d y=%d dst=%04X stride=%u clip=%d,%d,%d,%d camera=%d\n",native_uptime(),c->ip,a,stride*4,h,x,y,mem_read16(c,c->ss,0x3b72),mem_read16(c,c->ss,0x3b84),(int16_t)mem_read16(c,c->ss,0x3b8a),(int16_t)mem_read16(c,c->ss,0x3b80),(int16_t)mem_read16(c,c->ss,0x3b8c),(int16_t)mem_read16(c,c->ss,0x3b82),(int16_t)mem_read16(c,0x2580,0x521a));
+}
+void native_bitmap_observe(CPU *c){{Uint64 t=SDL_GetPerformanceCounter();wide_observe(c);if(performance_hz)wide_ms+=(SDL_GetPerformanceCounter()-t)*1000.0/performance_hz;wide_calls++;}if(blit_trace)trace_blit(c);}
+void native_transition_clock(CPU *c){
+    uint32_t raw=c->ax|((uint32_t)c->dx<<16);
+    uint32_t value=transition_clock_value(raw,mem_read8(c,0x2580,0x1c35)!=0,fast_transitions);
+    c->ax=(uint16_t)value;c->dx=(uint16_t)(value>>16);
+}
 static void menu_action(int row){
     switch(row){
         case 0:menu_open=paused=0;break;
         case 1:game_speed=game_speed==1.0?2.0:1.0;break;
-        case 2:integer_scale=!integer_scale;break;
+        case 2:if(widescreen){widescreen=0;integer_scale=1;}else if(integer_scale)integer_scale=0;else widescreen=1;break;
         case 3:muted=!muted;break;
         case 4:if(window)SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);break;
         case 5:cpu_state.halted=1;break;
@@ -59,6 +135,7 @@ int recomp_mem_read8(CPU *c,uint32_t a,uint8_t *v) { (void)c;if(a>=0xA0000&&a<0x
 
 static void frame(int save)
 {
+    Uint64 measured=SDL_GetPerformanceCounter();
     CPU *c=&cpu_state;
     uint8_t mode=mem_read8(c,0x40,0x49)&127;
     width=(mode==0x0d||mode==0x13)?320:640;
@@ -71,7 +148,10 @@ static void frame(int save)
             uint8_t ch=c->mem[a],at=c->mem[a+1];
             pixels[y*640+x]=pal[(font8x8_cp437[ch][y%16/2]&(128>>(x%8)))?(at&15):(at>>4&7)];
         }
-    } else if(mode==0x13){uint32_t pal[256];video_get_rgba_palette(&dos.video,pal);ega_render_vga(pixels,pal,width,height);}
+    } else if(mode==0x13){uint32_t pal[256];static uint32_t classic[320*200];video_get_rgba_palette(&dos.video,pal);ega_render_vga(classic,pal,320,200);
+        if(widescreen&&wide_compose(ega_display_start(),classic,pal,pixels)){width=WIDE_WIDTH;expanded_frames++;expanded_seen=1;}
+        else {if(widescreen&&expanded_seen&&wide_scene_active())wide_fallback_frames++;if(!wide_scene_active())expanded_seen=0;memcpy(pixels,classic,sizeof classic);if(widescreen&&wide_trace){static unsigned last;unsigned t=native_uptime();if(t-last>500){last=t;fprintf(stderr,"WIDE FALLBACK t=%u state=%u page=%u camera=%d\n",t,mem_read16(c,0x2580,0x60),ega_display_start(),(int16_t)mem_read16(c,0x2580,0x521a));}}}
+    }
     else ega_render_size(pixels,width,height);
     if(save){
         SDL_Surface *s=SDL_CreateRGBSurfaceWithFormatFrom(pixels,width,height,32,width*4,SDL_PIXELFORMAT_ABGR8888);
@@ -80,7 +160,12 @@ static void frame(int save)
     }
     if(renderer){
         static int tw,th;
-        if(tw!=width||th!=height){if(texture)SDL_DestroyTexture(texture);texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ABGR8888,SDL_TEXTUREACCESS_STREAMING,width,height);tw=width;th=height;}
+        if(tw!=width||th!=height){
+            if(texture)SDL_DestroyTexture(texture);
+            texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ABGR8888,SDL_TEXTUREACCESS_STREAMING,width,height);
+            if(!texture){fprintf(stderr,"SDL texture: %s\n",SDL_GetError());status=7;c->halted=1;return;}
+            SDL_SetTextureScaleMode(texture,SDL_ScaleModeNearest);tw=width;th=height;
+        }
         SDL_UpdateTexture(texture,NULL,pixels,width*4);
         int w,h;SDL_GetRendererOutputSize(renderer,&w,&h);
         SDL_Rect dst={0,0,w,h};
@@ -88,17 +173,46 @@ static void frame(int save)
         if(integer_scale){
             int sx=w/width,sy=h/height,k=sx<sy?sx:sy;if(k<1)k=1;
             dst.w=width*k;dst.h=height*k;dst.x=(w-dst.w)/2;dst.y=(h-dst.h)/2;
-        }else if(w*3>h*4){dst.w=h*4/3;dst.x=(w-dst.w)/2;}else{dst.h=w*3/4;dst.y=(h-dst.h)/2;}
+        }else{int an=width==WIDE_WIDTH?16:4,ad=width==WIDE_WIDTH?9:3;
+            if(w*ad>h*an){dst.w=h*an/ad;dst.x=(w-dst.w)/2;}else{dst.h=w*ad/an;dst.y=(h-dst.h)/2;}}
         SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
         SDL_RenderCopy(renderer,texture,NULL,&dst);
         if(menu_open){
             char speed_label[48];snprintf(speed_label,sizeof speed_label,"Game speed: %.2gx",game_speed);
-            const char *items[]={"Resume",speed_label,integer_scale?"Picture: integer pixels":"Picture: original 4:3",muted?"Sound: muted":"Sound: on",(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
+            const char *items[]={"Resume",speed_label,widescreen?"Picture: expanded 16:9":(integer_scale?"Picture: integer pixels":"Picture: original 4:3"),muted?"Sound: muted":"Sound: on",(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
             menu_draw(renderer,w,h,items,6,menu_selected);
         }
         if(save){SDL_Surface *s=SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_ABGR8888);if(s){if(SDL_RenderReadPixels(renderer,NULL,SDL_PIXELFORMAT_ABGR8888,s->pixels,s->pitch)==0)SDL_SaveBMP(s,shot);SDL_FreeSurface(s);}}
         SDL_RenderPresent(renderer);
     }
+    frame_count++;if(performance_hz)frame_ms+=(SDL_GetPerformanceCounter()-measured)*1000.0/performance_hz;
+}
+static uint8_t scan(SDL_Scancode s);
+static void activity_event(const char *event,char letter){
+    CPU *c=&cpu_state;
+    fprintf(stderr,"ACTIVITY %s %c t=%u wait=%u scene=%u world=%u\n",event,letter,native_uptime(),wait_serial,mem_read16(c,0x2580,0x60),mem_read16(c,0x2580,0x4c));
+    if(scenario_log){
+        fprintf(scenario_log,"{\"event\":\"%s\",\"letter\":\"%c\",\"time_ms\":%u,\"wait_id\":%u,\"scene\":%u,\"world\":%u,\"mode\":%u}\n",event,letter,native_uptime(),wait_serial,mem_read16(c,0x2580,0x60),mem_read16(c,0x2580,0x4c),mem_read16(c,0x2580,0x53ba));fflush(scenario_log);
+    }
+    if(scenario_dir){
+        char path[1024];snprintf(path,sizeof path,"%s/%02u-%s-%c.bmp",scenario_dir,activity_count,event,letter);
+        const char *saved=shot;shot=path;frame(1);shot=saved;
+    }
+}
+void native_key_consumed(uint16_t key){
+    if(activity_count>activity_done&&(key&255)==(unsigned char)active_letter)activity_event("ack",active_letter);
+}
+void native_activity_observe(CPU *c){
+    if(!*activities&&!activity_count)return;
+    if(c->cs==0x026a&&c->ip==0x2bfa)wait_serial++;
+    // Verified VGA alphabet input loop, immediately before it calls the
+    // original BIOS keyboard wrapper. Never inject into its flushing paths.
+    if(c->cs!=0x026a||c->ip!=0x2c8a||wait_serial<=last_activity_wait)return;
+    if(activity_done<activity_count){activity_done=activity_count;activity_event("complete",active_letter);}
+    if(!*activities){fprintf(stderr,"SCENARIO COMPLETE activities=%u\n",activity_done);c->halted=1;return;}
+    active_letter=*activities++;last_activity_wait=wait_serial;activity_count++;
+    keyboard_push(&dos.keyboard,scan(SDL_SCANCODE_A+active_letter-'a'),active_letter);
+    activity_event("inject",active_letter);
 }
 static void capture_manual(void){
     _mkdir("work");_mkdir("work/screenshots");
@@ -120,9 +234,9 @@ static uint8_t scan(SDL_Scancode s)
 static void pump(void)
 {
     Uint32 now=SDL_GetTicks();
-    if(headless&&now>last_audio){
-        static Sint16 scratch[4096];unsigned frames=(unsigned)((now-last_audio)*44.1);
-        last_audio=now;
+    if(offline_audio){
+        static Sint16 scratch[4096];uint64_t target=(uint64_t)(now-started)*44100/1000;
+        unsigned frames=(unsigned)(target-headless_audio_frames);headless_audio_frames=target;
         while(frames){unsigned n=frames>4096?4096:frames;audio(NULL,(Uint8*)scratch,n*2);frames-=n;}
     }
     if(duration&&now-started>=duration){cpu_state.halted=1;return;}
@@ -137,6 +251,7 @@ static void pump(void)
             }
             if(e.key.keysym.sym==SDLK_PAUSE){paused=!paused;continue;}
             if(e.key.keysym.sym==SDLK_m&&(e.key.keysym.mod&KMOD_CTRL)){muted=!muted;continue;}
+            if(e.key.keysym.sym==SDLK_t&&(e.key.keysym.mod&KMOD_CTRL)){fast_transitions=!fast_transitions;continue;}
             if(e.key.keysym.sym==SDLK_i&&(e.key.keysym.mod&KMOD_CTRL)){integer_scale=!integer_scale;continue;}
             if(e.key.keysym.sym==SDLK_TAB){game_speed=game_speed==1.0?2.0:1.0;continue;}
             if(e.key.keysym.sym==SDLK_F11){SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);continue;}
@@ -154,14 +269,15 @@ static void pump(void)
         uint8_t sc=(ch>='a'&&ch<='z')?scan(SDL_SCANCODE_A+ch-'a'):(ch=='\r'?0x1c:(ch==27?1:0x39));
         if(ch!='~'){keyboard_push(&dos.keyboard,sc,ch);if(trace_input)fprintf(stderr,"Input: t=%u ascii=%u scan=%02X\n",now-started,(unsigned char)ch,sc);}
     }
-    if(now-last_frame>=16){last_frame=now;frame(0);}
+    double present_now=host_now();
+    if(present_now>=next_frame){next_frame+=(floor((present_now-next_frame)/(1000.0/60))+1)*(1000.0/60);frame(0);}
     if(capture_dir&&now>=next_capture){
         char path[1024];const char *saved=shot;
         if(snprintf(path,sizeof path,"%s/%08u.bmp",capture_dir,now-started)<(int)sizeof path){shot=path;frame(1);shot=saved;}
         next_capture=now+capture_ms;
     }
 }
-static void poll(void *ctx,void *d,const void *c){(void)ctx;(void)d;(void)c;pump();SDL_Delay(1);}
+static void poll(void *ctx,void *d,const void *c){(void)ctx;(void)d;(void)c;pump();host_wait_ms(1);}
 void native_delay(CPU *c){
     unsigned count=c->cx?c->cx:65536;
     Uint32 end=SDL_GetTicks()+(Uint32)((double)count*17./4772.727);
@@ -171,7 +287,7 @@ void native_delay(CPU *c){
         uint32_t t=(uint32_t)((SDL_GetTicks()-started)*18.2065/1000.);
         mem_write16(c,0x40,0x6c,t);mem_write16(c,0x40,0x6e,t>>16);
         if(c->halted)break;
-        if(SDL_GetTicks()<end)SDL_Delay(1);
+        if(SDL_GetTicks()<end)host_wait_ms(1);
     }while(SDL_GetTicks()<end);
 }
 void native_io_delay(CPU *c){
@@ -182,7 +298,7 @@ void native_io_delay(CPU *c){
     while(count--)c->al=port_in8(c,c->dx);
     c->cx=0;
 }
-void native_halt(CPU *c){(void)c;pump();SDL_Delay(1);}
+void native_halt(CPU *c){(void)c;pump();host_wait_ms(1);}
 void recomp_tick_now(void){pump();}
 static void audio(void *ud,Uint8 *stream,int len){
     if(paused){memset(stream,0,len);if(audio_record){fwrite(stream,1,len,audio_record);audio_bytes+=len;}return;}
@@ -222,8 +338,12 @@ int main(int argc,char **argv)
         if(!strcmp(argv[i],"--headless"))headless=1;
         else if(!strcmp(argv[i],"--hidden"))hidden=1;
         else if(!strcmp(argv[i],"--trace-input"))trace_input=1;
+        else if(!strcmp(argv[i],"--activities")&&i+1<argc){activities=argv[++i];for(const char *p=activities;*p;p++)if(*p<'a'||*p>'z')return 1;}
+        else if(!strcmp(argv[i],"--scenario-dir")&&i+1<argc)scenario_dir=argv[++i];
         else if(!strcmp(argv[i],"--capture-dir")&&i+1<argc)capture_dir=argv[++i];
         else if(!strcmp(argv[i],"--fullscreen"))start_fullscreen=1;
+        else if(!strcmp(argv[i],"--widescreen"))widescreen=1;
+        else if(!strcmp(argv[i],"--slow-transitions"))fast_transitions=0;
         else if(!strcmp(argv[i],"--menu"))menu_open=paused=1;
         else if(!strcmp(argv[i],"--window")&&i+1<argc){if(sscanf(argv[++i],"%dx%d",&window_w,&window_h)!=2||window_w<640||window_h<400)return 1;}
         else if(!strcmp(argv[i],"--mute"))muted=1;
@@ -237,8 +357,15 @@ int main(int argc,char **argv)
         else if(!strcmp(argv[i],"--data")&&i+1<argc)data=argv[++i];
         else {fprintf(stderr,"Usage: MickeyABC [--data DIR] [--headless --seconds N] [--keys TEXT] [--screenshot FILE.bmp]\n");return 1;}
     }
+    const char *audio_driver=getenv("SDL_AUDIODRIVER");
+    offline_audio=headless||(audio_driver&&!strcmp(audio_driver,"dummy"));
+    asset_dump=getenv("MICKEY_ASSET_DUMP");blit_trace=getenv("MICKEY_BLIT_TRACE")!=NULL;
+    clock_trace=getenv("MICKEY_CLOCKTRACE")!=NULL;wide_trace=getenv("MICKEY_WIDE_TRACE")!=NULL;
+    if(*activities&&!*keys)keys=" u";
+    if(scenario_dir){char path[1024];snprintf(path,sizeof path,"%s/events.jsonl",scenario_dir);scenario_log=fopen(path,"w");if(!scenario_log){fprintf(stderr,"Cannot create scenario log\n");return 1;}}
     SDL_SetMainReady();
     if(SDL_Init(SDL_INIT_TIMER|SDL_INIT_EVENTS|(headless?0:SDL_INIT_VIDEO|SDL_INIT_AUDIO))){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
+    host_wait_init();
     if(cpu_alloc_mem(&cpu_state))return 1;
     opl_init();
     sb_init(&cpu_state);
@@ -265,17 +392,18 @@ int main(int argc,char **argv)
         SDL_SetWindowMinimumSize(window,640,400);
         renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
         if(!renderer)renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
-        SDL_AudioSpec spec={0};spec.freq=44100;spec.format=AUDIO_S16SYS;spec.channels=1;spec.samples=512;spec.callback=audio;
-        SDL_AudioDeviceID dev=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);if(dev)SDL_PauseAudioDevice(dev,0);
+        if(!offline_audio){SDL_AudioSpec spec={0};spec.freq=44100;spec.format=AUDIO_S16SYS;spec.channels=1;spec.samples=512;spec.callback=audio;
+        SDL_AudioDeviceID dev=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);if(dev)SDL_PauseAudioDevice(dev,0);}
     }
-    started=SDL_GetTicks();last_audio=started;next_key=started+1500;next_irq=started+55;bios_time=started+55;
+    started=SDL_GetTicks();performance_origin=SDL_GetPerformanceCounter();performance_hz=SDL_GetPerformanceFrequency();
+    next_key=started+1500;next_frame=started;bios_time=started+55;pit_clock_reset(&pit_clock,started,dos.timer.tick_rate_hz*game_speed);
     while(!c->halted){
-        if(paused){pump();SDL_Delay(8);next_irq=SDL_GetTicks()+55;continue;}
+        if(paused){pump();SDL_Delay(8);pit_clock_reset(&pit_clock,host_now(),dos.timer.tick_rate_hz*game_speed);continue;}
         // The game's clock accessors are frequent busy-wait polls. Yield to
         // the OS here without skipping any game update or animation frame.
         int timer_poll=(EGA_BUILD&&c->cs==0x11ae&&(c->ip==0x110c||c->ip==0x1116))||
             (!EGA_BUILD&&(c->cs==0x1811&&(c->ip==0x093e||c->ip==0x0945||c->ip==0x1e8c)));
-        if(timer_poll)SDL_Delay(1);
+        if(timer_poll)clock_yield(c);
         g_last_enter=seg_off(c->cs,c->ip);
         if(profile_hits&&g_last_enter<MEM_SIZE)profile_hits[g_last_enter]++;
         if(EGA_BUILD&&c->cs==0x0854&&c->ip==0x077b){
@@ -288,10 +416,11 @@ int main(int argc,char **argv)
         }else if(!native_step(c)){miss(c);break;}blocks++;
         if((blocks&31)==0||timer_poll){
             if((blocks&1023)==0||timer_poll)pump();
-            double now=SDL_GetTicks();
+            double now=host_now();
+            pit_clock_update(&pit_clock,now,dos.timer.tick_rate_hz*game_speed);
             if(now>=bios_time){uint32_t t=(uint32_t)((now-started)*18.2065/1000.);mem_write16(c,0x40,0x6c,t);mem_write16(c,0x40,0x6e,t>>16);bios_time=now+10;}
-            if(now>=next_irq&&(c->flags&FLAG_IF)&&native_pic_can_deliver(0)){
-                double hz=dos.timer.tick_rate_hz;next_irq=now+1000./(hz*game_speed);irq0_count++;
+            if((c->flags&FLAG_IF)&&native_pic_can_deliver(0)&&pit_clock_take(&pit_clock)){
+                irq0_count++;
                 uint32_t v=mem_read16(c,0,8*4)|((uint32_t)mem_read16(c,0,8*4+2)<<16);
                 if(!v)v=dos.ivt[8]?dos.ivt[8]:dos.ivt[0x1c];
                 if(v){native_pic_begin(0);push16(c,c->flags);push16(c,c->cs);push16(c,c->ip);c->flags&=~FLAG_IF;c->cs=v>>16;c->ip=v;}
@@ -303,15 +432,25 @@ int main(int argc,char **argv)
             }
         }
     }
+    if((activity_count&&activity_done!=activity_count)||*activities){if(!status)status=6;fprintf(stderr,"SCENARIO INCOMPLETE completed=%u injected=%u\n",activity_done,activity_count);}
+    if(scenario_log)fclose(scenario_log);
+    if(asset_dump){char path[1024];snprintf(path,sizeof path,"%s/palette.bin",asset_dump);uint32_t pal[256];video_get_rgba_palette(&dos.video,pal);FILE *pf=fopen(path,"wb");if(pf){fwrite(pal,1,sizeof pal,pf);fclose(pf);}}
     frame(1);
     f=fopen("work/end-memory.bin","wb");if(f){fwrite(c->mem,1,MEM_SIZE,f);fclose(f);}
     fprintf(stderr,"Stopped: status=%d blocks=%llu at %04X:%04X mode=%02X elapsed=%ums\n",status,blocks,c->cs,c->ip,mem_read8(c,0x40,0x49),SDL_GetTicks()-started);
     fprintf(stderr,"PIT: %.3f Hz, speed=%.2f, IRQ0=%llu, game_clock=%u\n",dos.timer.tick_rate_hz,game_speed,irq0_count,mem_read16(c,0x2580,0x1c20));
-    SDL_Quit();
+    fprintf(stderr,"HOST frames=%llu frame_ms=%.1f bitmap_calls=%llu bitmap_ms=%.1f clock_yield_ms=%.1f yields=%llu\n",frame_count,frame_ms,wide_calls,wide_ms,yield_ms,yield_count);
+    fprintf(stderr,"HOST waiter=%s expanded_frames=%llu gameplay_fallback_frames=%llu\n",host_wait_precise()?"high-resolution":"SDL fallback",expanded_frames,wide_fallback_frames);
+    host_wait_close();SDL_Quit();
     if(audio_record){
         uint32_t h[]={0x46464952,audio_bytes+36,0x45564157,0x20746d66,16,0x00010001,44100,88200,0x00100002,0x61746164,audio_bytes};
         fseek(audio_record,0,SEEK_SET);fwrite(h,1,44,audio_record);fclose(audio_record);
     }
     if(profile_hits){f=fopen("work/profile.bin","wb");if(f){fwrite(profile_hits,sizeof(*profile_hits),MEM_SIZE,f);fclose(f);}free(profile_hits);}
     sb_report();cpu_free(c);return status;
+}
+
+// GUI subsystem: launching from Companion opens only the game window.
+int WINAPI WinMain(HINSTANCE instance,HINSTANCE previous,LPSTR command,int show){
+    (void)instance;(void)previous;(void)command;(void)show;return main(__argc,__argv);
 }

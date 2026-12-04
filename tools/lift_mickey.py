@@ -57,7 +57,8 @@ def main():
     mem, entry, stack, module_size,raw = image(profile)
     out = ROOT / 'generated'
     out.mkdir(exist_ok=True)
-    (out / 'image.bin').write_bytes(mem)
+    image_path=out/'image.bin'
+    if not image_path.exists() or image_path.read_bytes()!=mem:image_path.write_bytes(mem)
     seeds = {entry}
     if config.exists():
         seeds |= {tuple(x) for x in profile['indirect_targets']}
@@ -94,6 +95,14 @@ def main():
             target_off,target_seg=struct.unpack_from('<HH',mem,a-2)
             if target_seg in code_segs and LOAD*16<=target_seg*16+target_off<dgroup*16:
                 seeds.add((target_seg,target_off))
+    for table in profile.get('near_jump_tables',[]):
+        s,o,n=table['segment'],table['offset'],table['count']
+        if not (0<n<=256 and 0<=o<=65536-2*n):raise SystemExit('Invalid near jump table extent')
+        targets=struct.unpack_from('<'+'H'*n,mem,s*16+o)
+        for target in targets:
+            if target:
+                if not (LOAD*16<=s*16+target<dgroup*16):raise SystemExit('Near table target outside original code')
+                seeds.add((s,target))
     queue = collections.deque(sorted(seeds))
     blocks = {}
     catalog=[]
@@ -207,6 +216,12 @@ def main():
                 tail=f'native_halt(cpu); cpu->ip=0x{fall:04X};'
         else:
             enqueue(seg,nxt)
+        if profile.get('edition')=='vga':
+            if seg==0x1a0d and off in (0x35a,0x361):body='native_asset_begin(cpu);\n'+body
+            if seg==0x1a0d and off in (0x528,0x54b,0x568,0x7aa,0x7cd,0x7ea):body='native_bitmap_observe(cpu);\n'+body
+            if seg==0x026a and off in (0x2bfa,0x2c8a):body='native_activity_observe(cpu); if(cpu->halted)return 1;\n'+body
+            if flow and seg==0x1811 and flow.address==0x1e95 and flow.mnemonic=='retf':tail='native_transition_clock(cpu); '+tail
+            if flow and seg==0x1a0d and flow.address==0x386 and flow.mnemonic=='retf':tail='native_asset_end(cpu); '+tail
         blocks[seg,off]=(body+'\n    '+tail).replace(f'SEG_{seg:04X}',f'0x{seg:04X}')
         catalog.append(dict(segment=seg,offset=off,instructions=len(insns)+(1 if flow else 0),
                             end=dc.pos,repeats=any(i.prefix in ('rep','repnz') for i in insns),mnemonics=[i.mnemonic for i in insns]+([flow.mnemonic] if flow else [])))
@@ -230,11 +245,15 @@ def main():
     n=(len(rows)+159)//160
     dispatch=['#include "host.h"']+[f'int blocks_{k}(CPU*,uint32_t);' for k in range(n)]
     dispatch+=['int native_step(CPU *cpu) { uint32_t key=((uint32_t)cpu->cs<<16)|cpu->ip;']
-    # Sorted key ranges avoid testing every chunk at every block.
-    for k in range(n):
-        hi=(rows[min((k+1)*160,len(rows))-1][0]);hi=(hi[0]<<16)|hi[1]
-        dispatch += [f'if(key<=0x{hi:08X}u) return blocks_{k}(cpu,key);']
-    dispatch+=['return 0;}']
+    # Balance the static range tree: pixel/decoder loops must not test
+    # dozens of unrelated code chunks for every compiled basic block.
+    def branch(lo,hi):
+        if lo==hi:return [f'return blocks_{lo}(cpu,key);']
+        mid=(lo+hi)//2
+        last=rows[min((mid+1)*160,len(rows))-1][0]
+        bound=(last[0]<<16)|last[1]
+        return [f'if(key<=0x{bound:08X}u) {{']+branch(lo,mid)+['}else{']+branch(mid+1,hi)+['}']
+    dispatch+=branch(0,n-1)+['}']
     (out/'dispatch.c').write_text('\n'.join(dispatch))
     (out/'entry.h').write_text(f'#define ENTRY_CS {entry[0]}\n#define ENTRY_IP {entry[1]}\n#define ENTRY_SS {stack[0]}\n#define ENTRY_SP {stack[1]}\n')
     with (out/'entry.h').open('a') as f:

@@ -18,6 +18,7 @@ long g_ega_writes = 0;
 static uint8_t latch[4];
 
 static uint8_t seq_idx, gc_idx, crtc_idx, attr_idx, attr_flip;
+static uint8_t seq_regs[5],gc_regs[9],crtc_regs[25];
 static uint16_t crtc_start;        /* CRTC regs 0C/0D: displayed page offset */
 /* EGA palette registers: 6-bit rgbRGB, BIOS defaults for 16 colours */
 static uint8_t pal[16] = { 0x00,0x01,0x02,0x03,0x04,0x05,0x14,0x07,
@@ -36,21 +37,29 @@ static uint8_t color_dc = 0x0F;   /* GC reg 7 (don't care mask) */
 void ega_set_mode(void)
 {
     memset(plane, 0, sizeof plane);
+    memset(latch, 0, sizeof latch);
     map_mask = 0x0F; bit_mask = 0xFF; set_reset = enable_sr = rotate = 0;
     read_map = 0; gc_mode = 0;
 }
 
-void ega_set_format(uint8_t mode){video_mode=mode;seq_memory=8;crtc_start=0;ega_set_mode();}
+void ega_set_format(uint8_t mode){
+    video_mode=mode;seq_memory=8;crtc_start=0;ega_set_mode();
+    memset(seq_regs,0,sizeof seq_regs);memset(gc_regs,0,sizeof gc_regs);memset(crtc_regs,0,sizeof crtc_regs);
+    seq_idx=gc_idx=crtc_idx=attr_idx=attr_flip=0;
+    seq_regs[0]=3;seq_regs[1]=1;seq_regs[2]=map_mask;seq_regs[4]=seq_memory;
+    gc_regs[5]=gc_mode=mode==0x13?0x40:0;gc_regs[6]=5;gc_regs[7]=color_dc;gc_regs[8]=bit_mask;
+}
 long g_ega_portw = 0;
 void ega_port_write(uint16_t port, uint8_t v)
 {
     g_ega_portw++;
     switch (port) {
     case 0x3C4: seq_idx = v; break;
-    case 0x3C5: if (seq_idx == 2) map_mask = v & 0x0F; if(seq_idx==4)seq_memory=v; break;
+    case 0x3C5: if(seq_idx<5)seq_regs[seq_idx]=v; if (seq_idx == 2) map_mask = v & 0x0F; if(seq_idx==4)seq_memory=v; break;
     case 0x3CE: gc_idx = v; break;
     case 0x3D4: crtc_idx = v; break;
     case 0x3D5:
+        if(crtc_idx<25)crtc_regs[crtc_idx]=v;
         if (crtc_idx == 0x0C) crtc_start = (uint16_t)((crtc_start & 0x00FF) | (v << 8));
         if (crtc_idx == 0x0D) crtc_start = (uint16_t)((crtc_start & 0xFF00) | v);
         break;
@@ -60,6 +69,7 @@ void ega_port_write(uint16_t port, uint8_t v)
         attr_flip ^= 1;
         break;
     case 0x3CF:
+        if(gc_idx<9)gc_regs[gc_idx]=v;
         switch (gc_idx) {
         case 0: set_reset = v & 0x0F; break;
         case 1: enable_sr = v & 0x0F; break;
@@ -74,7 +84,14 @@ void ega_port_write(uint16_t port, uint8_t v)
     }
 }
 
-uint8_t ega_port_read(uint16_t port) { (void)port; return 0; }
+uint8_t ega_port_read(uint16_t port) {
+    switch(port){
+    case 0x3c4:return seq_idx;case 0x3c5:return seq_idx<5?seq_regs[seq_idx]:0;
+    case 0x3ce:return gc_idx;case 0x3cf:return gc_idx<9?gc_regs[gc_idx]:0;
+    case 0x3d4:return crtc_idx;case 0x3d5:return crtc_idx<25?crtc_regs[crtc_idx]:0;
+    default:return 0;
+    }
+}
 
 void ega_attr_reset(void) { attr_flip = 0; }     /* a 3DA read resets the flip-flop */
 void ega_set_palette(int reg, uint8_t v) { if (reg >= 0 && reg < 16) pal[reg] = v & 0x3F; }
@@ -114,7 +131,8 @@ void ega_render_size(uint32_t *out, int width, int height)
 uint8_t ega_read8(uint32_t off)
 {
     if (off >= PLANE_SZ) return 0;
-    if(video_mode==0x13){if(seq_memory&8)return plane[off&3][off>>2];return plane[read_map][off];}
+    unsigned selected = read_map;
+    if(video_mode==0x13 && (seq_memory&8)){selected=off&3;off>>=2;}
     for (int p = 0; p < 4; p++) latch[p] = plane[p][off];
     if (gc_mode & 0x08) {       /* read mode 1: 1 where every compared plane
                                  * matches color_cmp; with nothing compared
@@ -126,17 +144,16 @@ uint8_t ega_read8(uint32_t off)
                 r &= (uint8_t)~(latch[p] ^ ((color_cmp >> p) & 1 ? 0xFF : 0x00));
         return r;
     }
-    return plane[read_map][off];
+    return plane[selected][off];
 }
 
 void ega_write8(uint32_t off, uint8_t value)
 {
     if (off >= PLANE_SZ) return;
-    if(video_mode==0x13){
-        if(seq_memory&8){unsigned p=off&3;if(map_mask&(1<<p))plane[p][off>>2]=value;}
-        else for(int p=0;p<4;p++)if(map_mask&(1<<p))plane[p][off]=value;
-        return;
-    }
+    // Chain-4 changes address/plane selection, not the VGA latch pipeline.
+    // https://www.scs.stanford.edu/15wi-cs140/pintos/specs/freevga/vga/vgamem.htm
+    unsigned write_mask=map_mask;
+    if(video_mode==0x13 && (seq_memory&8)){write_mask&=1u<<(off&3);off>>=2;}
     g_ega_writes++;
     /* debug: MICKEY_EGADUMP=N snapshots the planes after N writes and exits */
     static long dump_at = -1;
@@ -168,7 +185,7 @@ void ega_write8(uint32_t off, uint8_t value)
     int rot = rotate & 7, op = (rotate >> 3) & 3;     /* GC reg 3: count, function */
     if (rot) data = (uint8_t)((data >> rot) | (data << (8 - rot)));
     for (int p = 0; p < 4; p++) {
-        if (!(map_mask & (1 << p))) continue;
+        if (!(write_mask & (1 << p))) continue;
         if (mode == 1) { plane[p][off] = latch[p]; continue; }    /* latch copy */
         uint8_t d, mask = bit_mask;
         if (mode == 2) {
@@ -180,7 +197,7 @@ void ega_write8(uint32_t off, uint8_t value)
             if (enable_sr & (1 << p)) d = (set_reset & (1 << p)) ? 0xFF : 0x00;
             else d = data;
         }
-        switch (op) {                               /* ALU against the latch */
+        switch (mode==3?0:op) {                     /* mode 3 bypasses the ALU */
         case 1: d &= latch[p]; break;
         case 2: d |= latch[p]; break;
         case 3: d ^= latch[p]; break;
@@ -211,3 +228,5 @@ void ega_dump(const char *path)
     fprintf(stderr, "\n[EGA] nonzero bytes per plane (64K): %ld %ld %ld %ld\n",
             nz[0], nz[1], nz[2], nz[3]);
 }
+
+uint16_t ega_display_start(void){return crtc_start;}

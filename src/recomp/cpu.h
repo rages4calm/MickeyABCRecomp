@@ -120,7 +120,11 @@ static inline uint8_t mem_read8(CPU *cpu, uint16_t seg, uint16_t off)
 {
 #ifdef RECOMP_MEM_HOOK
     uint8_t v;
-    if (recomp_mem_read8(cpu, seg_off(seg, off), &v)) return v;
+    uint32_t hook_addr=seg_off(seg,off);
+#ifdef RECOMP_MEM_HOOK_MIN
+    if(hook_addr>=RECOMP_MEM_HOOK_MIN&&hook_addr<RECOMP_MEM_HOOK_MAX)
+#endif
+    if (recomp_mem_read8(cpu, hook_addr, &v)) return v;
 #endif
     return cpu->mem[seg_off(seg, off)];
 }
@@ -139,7 +143,11 @@ static inline uint16_t mem_read16(CPU *cpu, uint16_t seg, uint16_t off)
 static inline void mem_write8(CPU *cpu, uint16_t seg, uint16_t off, uint8_t val)
 {
 #ifdef RECOMP_MEM_HOOK
-    if (recomp_mem_write8(cpu, seg_off(seg, off), val)) return;
+    uint32_t hook_addr=seg_off(seg,off);
+#ifdef RECOMP_MEM_HOOK_MIN
+    if(hook_addr>=RECOMP_MEM_HOOK_MIN&&hook_addr<RECOMP_MEM_HOOK_MAX)
+#endif
+    if (recomp_mem_write8(cpu, hook_addr, val)) return;
 #endif
     cpu->mem[seg_off(seg, off)] = val;
 }

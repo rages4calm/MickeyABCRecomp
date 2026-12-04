@@ -115,6 +115,10 @@
       931
     ],
     [
+      6161,
+      3357
+    ],
+    [
       9175,
       12
     ],
@@ -174,6 +178,68 @@
       "relocation_segment": 0,
       "sha256": "1d47c1ebff214ef45355d8f342bad4956b255d3edb9b96f6abcd006b0d83d9c5",
       "format": "raw"
+    }
+  ],
+  "near_jump_tables": [
+    {
+      "segment": 6161,
+      "offset": 3317,
+      "count": 16,
+      "purpose": "line clipper outcode/direction dispatch"
+    },
+    {
+      "segment": 6161,
+      "offset": 3379,
+      "count": 9,
+      "purpose": "line clipper outcode/direction dispatch"
+    },
+    {
+      "segment": 6161,
+      "offset": 3574,
+      "count": 9,
+      "purpose": "line clipper outcode/direction dispatch"
+    },
+    {
+      "segment": 6161,
+      "offset": 3771,
+      "count": 9,
+      "purpose": "line clipper outcode/direction dispatch"
+    },
+    {
+      "segment": 6161,
+      "offset": 4180,
+      "count": 9,
+      "purpose": "line clipper outcode/direction dispatch"
+    },
+    {
+      "segment": 6669,
+      "offset": 2512,
+      "count": 4,
+      "purpose": "planar graphics dispatch"
+    },
+    {
+      "segment": 6669,
+      "offset": 2812,
+      "count": 10,
+      "purpose": "planar graphics dispatch"
+    },
+    {
+      "segment": 6669,
+      "offset": 3378,
+      "count": 10,
+      "purpose": "planar graphics dispatch"
+    },
+    {
+      "segment": 6669,
+      "offset": 8007,
+      "count": 10,
+      "purpose": "planar graphics dispatch"
+    },
+    {
+      "segment": 6669,
+      "offset": 8581,
+      "count": 10,
+      "purpose": "planar graphics dispatch"
     }
   ]
 }
