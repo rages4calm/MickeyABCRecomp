@@ -6,7 +6,7 @@ on:
         description: Published MickeyABC release tag
         type: string
         required: true
-        default: v0.1.0-preview.2
+        default: v0.1.0
       candidate:
         description: Build the checked-out source as a release candidate before testing
         type: boolean

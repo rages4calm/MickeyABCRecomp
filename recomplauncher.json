@@ -6,7 +6,10 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Original shaded DOS edition containing MICKPVGA.EXE and SB15.DRV (game folder or ZIP)",
+      "label": "Original shaded DOS edition containing MICKPVGA.EXE and SB15.DRV (game folder or .zip)",
+      "check": {
+        "file": "MICKPVGA.EXE"
+      },
       "formats": [
         {
           "type": "folder"
