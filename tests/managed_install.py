@@ -58,7 +58,10 @@ def verify(package, originals, out):
             raise RuntimeError(f'{label} exited {code}: {log[-1800:]}')
         return log
 
-    launch('prepare', 'setup')
+    setup_log = launch('prepare', 'setup')
+    progress = [float(line.split()[1]) for line in setup_log.splitlines() if line.startswith('progress ')]
+    if len(set(progress)) < 5 or progress != sorted(progress) or progress[-1] != 1:
+        raise RuntimeError(f'Managed setup did not report its build stages: {progress}')
     done = [Path(fill(p)) for p in profile['prepare']['done']]
     old_times = [p.stat().st_mtime_ns for p in done]
     retained = Path(fill(profile['folders']['game'][0]['path']))

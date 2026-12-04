@@ -4,6 +4,10 @@ $ProgressPreference='SilentlyContinue'
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 Set-Location -LiteralPath $projectRoot
 . (Join-Path $PSScriptRoot 'portable_tools.ps1')
+function Write-Stage([int]$number,[string]$fraction,[string]$message){
+    if($env:RECOMPLAUNCHER -eq '1'){Write-Host "progress $fraction $message"}
+    else{Write-Host "[$number/7] $message"}
+}
 function Install-Binary([string]$sourcePath,[string]$directory){
     $target=Join-Path $directory ([IO.Path]::GetFileName($sourcePath))
     if([IO.File]::Exists($target) -and (Get-ArchiveDigest $sourcePath 'SHA256') -eq (Get-ArchiveDigest $target 'SHA256')){return}
@@ -23,7 +27,7 @@ try {
         try { $setupLock=[IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None'); break }
         catch [IO.IOException] { if([DateTime]::UtcNow -ge $deadline){throw}; Start-Sleep -Milliseconds 250 }
     } while($true)
-    Write-Host '[1/7] Checking the original game files'
+    Write-Stage 1 '0.03' 'Checking the original game files'
     $pythonTool=Get-PortableTool 'python'
     if(!$Game){
         $Game=Join-Path $projectRoot 'game_data/vga'
@@ -39,18 +43,18 @@ try {
         if($LASTEXITCODE -eq 0){Write-Host 'progress 1 Already built';return}
     }
     [IO.File]::Delete((Join-Path $stateDir 'native-build.id'))
-    Write-Host '[2/7] Preparing local build tools'
+    Write-Stage 2 '0.10' 'Preparing local build tools'
     $clangTool=Get-PortableTool 'llvm'
     $cmakeTool=Get-PortableTool 'cmake'
     $ninjaTool=Get-PortableTool 'ninja'
     $sdlConfig=Get-PortableTool 'sdl2'
     $env:PATH=([IO.Path]::GetDirectoryName($clangTool))+';'+([IO.Path]::GetDirectoryName($ninjaTool))+';'+$env:PATH
-    Write-Host '[3/7] Translating the game to native C'
+    Write-Stage 3 '0.42' 'Translating the game to native C'
     Run-Step $pythonTool @('tools/lift_mickey.py')
-    Write-Host '[4/7] Configuring the native build'
+    Write-Stage 4 '0.56' 'Configuring the native build'
     $buildDirectory=Join-Path $projectRoot '.local/player-build'
     Run-Step $cmakeTool @('-S','.','-B',$buildDirectory,'-G','Ninja',('-DCMAKE_C_COMPILER='+$clangTool),('-DCMAKE_CXX_COMPILER='+ (Join-Path ([IO.Path]::GetDirectoryName($clangTool)) 'clang++.exe')),('-DCMAKE_MAKE_PROGRAM='+$ninjaTool),('-DSDL2_DIR='+[IO.Path]::GetDirectoryName($sdlConfig)))
-    Write-Host '[5/7] Building the native game'
+    Write-Stage 5 '0.62' 'Building the native game'
     Run-Step $cmakeTool @('--build',$buildDirectory,'-j','8')
     $nativeDir=Join-Path $projectRoot 'Game'
     New-Item -ItemType Directory -Force -Path $nativeDir | Out-Null
@@ -59,13 +63,13 @@ try {
     Install-Binary (Join-Path $sdlRoot 'bin/SDL2.dll') $nativeDir
     Get-ChildItem -LiteralPath ([IO.Path]::GetDirectoryName($clangTool)) -Filter '*.dll' | Where-Object {$_.Name -match '^(libc\+\+|libunwind|libwinpthread|libgcc|libstdc\+\+)'} | ForEach-Object {Install-Binary $_.FullName $nativeDir}
     Run-Step $pythonTool @('tools/build_stamp.py','--write')
-    Write-Host '[6/7] Preparing your Companion launcher'
     if(!$SkipLauncher){
+        Write-Stage 6 '0.90' 'Preparing your Companion launcher'
         $dotnetTool=Get-Command dotnet -ErrorAction SilentlyContinue
         if(!$dotnetTool -or [int]((& $dotnetTool.Source --version).Split('.')[0]) -lt 10){$dotnetPath=Get-PortableTool 'dotnet'}else{$dotnetPath=$dotnetTool.Source}
         Run-Step $dotnetPath @('publish','launcher/Game.Companion.csproj','-c','Release','-r','win-x64','--self-contained','true','-o','Companion')
     }
-    Write-Host '[7/7] Ready to play'
+    Write-Stage 7 '1' 'Ready to play'
     Write-Host 'Open Play.cmd. Original game files stay on this computer.'
 } catch {Write-Error ("Setup stopped: "+$_.Exception.Message);exit 1}
 finally {if($setupLock){$setupLock.Dispose()}}
