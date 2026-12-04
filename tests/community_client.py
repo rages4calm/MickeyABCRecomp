@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 
 
-def check_easy_setup(game, game_id, command, call, manifest):
+def check_easy_setup(game, game_id, command, call, manifest, client_data):
     def invoke(name, **args):
         return command(name, id=game_id, **args)
 
@@ -44,8 +44,11 @@ def check_easy_setup(game, game_id, command, call, manifest):
 
     shots = game / 'work/screenshots'
     shots.mkdir(parents=True, exist_ok=True)
-    shot = shots / 'installer-test.txt'
-    shot.write_text('authored screenshot-directory backup fixture')
+    shot = shots / 'installer-test.bmp'
+    # One authored black pixel in a 24-bit BMP; no original game image is used.
+    shot_bytes = bytes.fromhex('424d3a000000000000003600000028000000010000000100000001001800'
+                               '00000000040000000000000000000000000000000000000000000000')
+    shot.write_bytes(shot_bytes)
     spots = {Path(s['path']).resolve() for s in invoke('saves_info')['spots']}
     if spots != {prefs.resolve(), shots.resolve()}:
         raise RuntimeError(f'Unexpected backup paths: {spots}')
@@ -54,9 +57,9 @@ def check_easy_setup(game, game_id, command, call, manifest):
         raise RuntimeError(f'Expected two player files in backup: {backed_up}')
     before = prefs.read_bytes()
     prefs.write_text('{"qa.modified":true}')
-    shot.write_text('changed')
+    shot.write_bytes(b'changed')
     restored = invoke('saves_restore', name=backed_up['name'])
-    if not restored or prefs.read_bytes() != before or shot.read_text() != 'authored screenshot-directory backup fixture':
+    if not restored or prefs.read_bytes() != before or shot.read_bytes() != shot_bytes:
         raise RuntimeError('Local RecompLauncher restore did not restore both player files.')
 
     wrong = game.parent / 'wrong edition with spaces.zip'
@@ -71,7 +74,13 @@ def check_easy_setup(game, game_id, command, call, manifest):
         for event in events['events']:
             if event['name'] != 'setup':
                 continue
-            progress = json.loads(event['payload'])
+            try:
+                progress = json.loads(event['payload'])
+            except json.JSONDecodeError:
+                # The client's event bridge shortens long error messages to 1,500 characters.
+                if f'"id":"{game_id}"' not in event['payload'] or '"step":"error"' not in event['payload']:
+                    continue
+                progress = {'id': game_id, 'step': 'error', 'text': 'See verified prepare output'}
             if progress.get('id') != game_id:
                 continue
             if progress.get('step') == 'done':
@@ -79,6 +88,9 @@ def check_easy_setup(game, game_id, command, call, manifest):
             if progress.get('step') == 'error':
                 if invoke('game_setup')['status']['ready'] or (game/'.local/native-build.id').exists():
                     raise RuntimeError('An unsuccessful setup left the game playable.')
+                setup_output = (client_data/'setup-output'/f'{game_id}.log').read_text(errors='replace')
+                if 'MICKPVGA.EXE' not in setup_output or 'Checking original files' not in setup_output:
+                    raise RuntimeError(f'Could not confirm the actual importer rejected the ZIP: {setup_output[-1400:]}')
                 return dict(settings=len(settings), backedUp=2, restored=restored,
                             prepareRejected=progress['text'], launchWithoutOriginal=False)
         time.sleep(0.5)
@@ -160,7 +172,7 @@ def verify(client, game):
         manifest = json.loads((game/'recomplauncher.json').read_text(encoding='utf-8-sig'))
         if 'prepare' in manifest:
             return dict(client=state['version'], manifest=report['source'], gameId=game_id,
-                        easySetup=check_easy_setup(game, game_id, command, call, manifest))
+                        easySetup=check_easy_setup(game, game_id, command, call, manifest, Path(state['data_folder'])))
         command('play', id=game_id)
         for _ in range(30):
             running = next((row for row in call('launcher_status')['running'] if row['id']==game_id), None)
