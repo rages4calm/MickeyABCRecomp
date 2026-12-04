@@ -32,7 +32,7 @@ Eight suites cover:
 | PIC | Interrupt masks, fixed priority, in-service state, EOI |
 | PIT | Fractional phase and coalesced pending edges |
 | Memory bridge | Hook address range and 16-bit segment-offset wrapping |
-| Expanded compositor | Added original pixels, central framebuffer identity, camera bounds, transparency, dirty clipping, read-only guest state |
+| Expanded compositor | Added original pixels, native framebuffer identity, camera bounds, both floor origins, complete signs, stale-sign rejection, transparency, dirty clipping, read-only guest state |
 | Fast transitions | Camera movement detection, stationary-frame pacing, scene reset, rounded half-duration waits |
 | VGA | Register readback, four-plane latches, write/read modes, map masks, chain-4 addressing |
 
@@ -85,7 +85,12 @@ Expanded mode composes 426x200 outdoors and 392x184 indoors from the original
 removes the 16-row neighboring-floor strip and narrows the extra sides in the
 same proportion, preserving all 320 original columns, the letter banners and
 character proportions within 16:9. The compositor regression checks that rows
-below the active floor never reach its output. Titles and case selection remain 4:3. Wider windows preserve those
+outside the active floor never reach its world output. Downstairs cropping
+follows the visible background's origin; native word-sign pixels stay at the
+top of the presentation. The final presentation-only changes are checked
+separately on W/D/U and W/A/C, including a lowercase APPLE route, after the
+complete 104-route sweep.
+Titles and case selection remain 4:3. Wider windows preserve those
 aspects. Integer square-pixel scaling is optional.
 
 Private high-resolution waits avoid changing a system-wide timer setting.

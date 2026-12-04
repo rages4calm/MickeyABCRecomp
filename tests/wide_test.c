@@ -42,5 +42,18 @@ int main(void){
  CHECK(out[72]==classic[0]);CHECK(out[391]==classic[319]);
  CHECK(out[183*392+72]==classic[183*320]);CHECK(out[392*184]==0x12345678);
  CHECK(!memcmp(saved,c.mem,MEM_SIZE));
+ // Downstairs occupies native rows 16..199, with the neighboring floor above.
+ mem_write16(&c,0x2580,0x528e,184);asset(&c,0x30000,80,184,1);
+ wide_asset(&c,"DN0.PNS",0x30000,58910);draw(&c,0x3000e,-256,16);
+ CHECK(wide_compose(0,classic,pal,out));CHECK(out[72]==classic[16*320]);
+ CHECK(out[183*392+72]==classic[199*320]);
+ // Original screen-space signs remain complete above the cropped world.
+ asset(&c,0x90000,2,42,3);memcpy(c.mem+0x90006,"endl",4);
+ wide_asset(&c,"UPPER",0x90000,1374);draw(&c,0x9000e,24,0);
+ for(unsigned y=0;y<42;y++)for(unsigned x=24;x<32;x++)classic[y*320+x]=pal[3];
+ CHECK(wide_compose(0,classic,pal,out));CHECK(out[30*392+96]==pal[3]);
+ // After the native game erases the sign, its stale mask must not restore it.
+ classic[24]=0;CHECK(wide_compose(0,classic,pal,out));
+ CHECK(out[30*392+96]==classic[46*320+24]);
  free(saved);free(classic);free(out);free(c.mem);puts("ok: expanded artwork, edge clamping, native center, alpha, dirty clips, and read-only observation");return 0;
 }
