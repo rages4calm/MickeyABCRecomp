@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from ctypes import wintypes as W
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -37,7 +38,7 @@ def verify_music_label(screenshot):
                         raise RuntimeError("Music did not render as 75% after pressing Left")
 
 
-def probe(exe, folder):
+def probe(exe, folder, tour_case):
     user = ctypes.WinDLL("user32", use_last_error=True)
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     user.GetThreadDesktop.argtypes = [W.DWORD]
@@ -53,10 +54,15 @@ def probe(exe, folder):
 
     (folder / "generated").mkdir()
     shutil.copyfile(ROOT / "generated/image.bin", folder / "generated/image.bin")
+    shutil.copyfile(ROOT / "generated/indoor-rooms.bin", folder / "generated/indoor-rooms.bin")
     log = folder / "game.log"
-    args = [str(exe), "--data", str(ROOT / "game_data/vga"), "--seconds", "70",
-            "--keys", " uw", "--speed", "2", "--widescreen", "--trace-input",
+    args = [str(exe), "--data", str(ROOT / "game_data/vga"), "--seconds", "1800" if tour_case else "70",
+            "--speed", "1" if tour_case else "2", "--widescreen", "--trace-input",
             "--screenshot", str(folder / "final.bmp")]
+    if tour_case:
+        args.extend(["--record-audio", str(folder / "tour.wav")])
+    else:
+        args.extend(["--keys", " uw"])
     hwnd = None
     visit_type = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
     user.EnumDesktopWindows.argtypes = [W.HANDLE, visit_type, W.LPARAM]
@@ -100,8 +106,27 @@ def probe(exe, folder):
             return [line.split(": ")[-1] for line in log.read_text(errors="replace").splitlines()
                     if line.startswith("Alphabet accepted: ")]
 
-        try:
-            wait(find_game_window, "the test game's SDL window", 10)
+        def play_tour():
+            from playthrough import itinerary
+            time.sleep(1.6)
+            press(0x20)
+            time.sleep(0.8)
+            press(ord(tour_case[0].upper()))
+            def ready(number):
+                return f"Alphabet ready: {number}" in log.read_text(errors="replace").splitlines()
+            sent = []
+            for index, (area, letter, destination) in enumerate(itinerary(), 1):
+                wait(lambda: ready(index), f"original input prompt {index}", 90)
+                press(ord(letter.upper()))
+                sent.append(letter)
+                wait(lambda: letters() == sent, f"Windows keyboard input {index} ({letter})")
+                if area != destination:
+                    wait(lambda: ready(index+1), f"arrival at {destination}", 90)
+                    press(0x7B)
+            wait(lambda: ready(len(sent)+1), "the final return to the original game prompt", 90)
+            return {"case": tour_case, "letters": letters(), "speed": 1, "completed": len(sent)}
+
+        def check_shortcuts():
             press(0x71)  # F2 before any letter
             wait(lambda: letters() == ["w"], "the first original alphabet input")
             press(0x71)
@@ -116,6 +141,13 @@ def probe(exe, folder):
             wait(lambda: shots.exists() and any(shots.glob("*.bmp")), "the settings screenshot")
             press(0x71)  # Resume from the menu and repeat.
             wait(lambda: letters() == ["w", "w", "w"], "the repeat requested from the menu")
+            screenshot = next(shots.glob("*.bmp"))
+            verify_music_label(screenshot)
+            return {"letters": letters(), "musicPercent": 75, "menuScreenshot": str(screenshot)}
+
+        try:
+            wait(find_game_window, "the test game's SDL window", 10)
+            receipt = play_tour() if tour_case else check_shortcuts()
             user.PostMessageW(hwnd, 0x10, 0, 0)  # WM_CLOSE, only to our process
             if game.wait(timeout=10) != 0:
                 raise RuntimeError("Game exited with a failure")
@@ -123,10 +155,8 @@ def probe(exe, folder):
             if game.poll() is None:
                 game.kill()
 
-    screenshot = next(shots.glob("*.bmp"))
-    verify_music_label(screenshot)
-    receipt = {"letters": letters(), "desktop": name.value, "musicPercent": 75,
-               "menuScreenshot": str(screenshot), "exitCode": game.returncode}
+    receipt.update(desktop=name.value, exitCode=game.returncode,
+                   executableSha256=hashlib.sha256(exe.read_bytes()).hexdigest())
     (folder / "receipt.json").write_text(json.dumps(receipt, indent=2))
 
 
@@ -134,11 +164,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--exe", type=Path, default=ROOT / "Game/MickeyABC.exe")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--tour", choices=("upper", "lower"), help="Play a full 1x tour through the Windows keyboard path")
     parser.add_argument("--private-child", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     output = options.output.resolve()
     if options.private_child:
-        probe(options.exe.resolve(), output)
+        probe(options.exe.resolve(), output, options.tour)
     else:
-        sys.exit(run([sys.executable, __file__, "--private-child", "--exe", options.exe.resolve(),
-                      "--output", output], ROOT, output, 85, {"SDL_VIDEODRIVER": "windows"}))
+        command=[sys.executable, __file__, "--private-child", "--exe", options.exe.resolve(), "--output", output]
+        if options.tour:
+            command.extend(["--tour", options.tour])
+        sys.exit(run(command, ROOT, output, 1820 if options.tour else 85, {"SDL_VIDEODRIVER": "windows"}))

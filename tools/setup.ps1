@@ -1,14 +1,44 @@
-param([string]$Game, [switch]$SkipLauncher)
+param([string]$Game, [switch]$SkipLauncher, [switch]$OnlyIfNeeded)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 Set-Location -LiteralPath $projectRoot
 . (Join-Path $PSScriptRoot 'portable_tools.ps1')
+function Install-Binary([string]$sourcePath,[string]$directory){
+    $target=Join-Path $directory ([IO.Path]::GetFileName($sourcePath))
+    if([IO.File]::Exists($target) -and (Get-ArchiveDigest $sourcePath 'SHA256') -eq (Get-ArchiveDigest $target 'SHA256')){return}
+    $pending=$target+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
+    try {
+        [IO.File]::Copy($sourcePath,$pending)
+        if([IO.File]::Exists($target)){[IO.File]::Replace($pending,$target,[System.Management.Automation.Language.NullString]::Value)}
+        else{[IO.File]::Move($pending,$target)}
+    } finally {if([IO.File]::Exists($pending)){[IO.File]::Delete($pending)}}
+}
 try {
+    $stateDir=Join-Path $projectRoot '.local'
+    [IO.Directory]::CreateDirectory($stateDir) | Out-Null
+    $lockPath=Join-Path $stateDir 'native-setup.lock'
+    $deadline=[DateTime]::UtcNow.AddMinutes(20)
+    do {
+        try { $setupLock=[IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None'); break }
+        catch [IO.IOException] { if([DateTime]::UtcNow -ge $deadline){throw}; Start-Sleep -Milliseconds 250 }
+    } while($true)
     Write-Host '[1/7] Checking the original game files'
     $pythonTool=Get-PortableTool 'python'
-    if(!$Game){$Game=Join-Path $projectRoot 'game_data/vga'}
+    if(!$Game){
+        $Game=Join-Path $projectRoot 'game_data/vga'
+        if($env:RECOMPLAUNCHER_DATA){
+            $kept=Join-Path $env:RECOMPLAUNCHER_DATA 'original-vga'
+            if([IO.Directory]::Exists($kept)){$Game=$kept}
+        }
+    }
     Run-Step $pythonTool @('tools/import_game.py',$Game)
+    if($env:RECOMPLAUNCHER_DATA){Run-Step $pythonTool @('tools/import_game.py','game_data/vga','--keep-managed')}
+    if($OnlyIfNeeded -and $SkipLauncher){
+        & $pythonTool 'tools/build_stamp.py' '--check'
+        if($LASTEXITCODE -eq 0){Write-Host 'progress 1 Already built';return}
+    }
+    [IO.File]::Delete((Join-Path $stateDir 'native-build.id'))
     Write-Host '[2/7] Preparing local build tools'
     $clangTool=Get-PortableTool 'llvm'
     $cmakeTool=Get-PortableTool 'cmake'
@@ -24,10 +54,11 @@ try {
     Run-Step $cmakeTool @('--build',$buildDirectory,'-j','8')
     $nativeDir=Join-Path $projectRoot 'Game'
     New-Item -ItemType Directory -Force -Path $nativeDir | Out-Null
-    Copy-Item -LiteralPath (Join-Path $buildDirectory 'MickeyABC.exe') -Destination $nativeDir -Force
+    Install-Binary (Join-Path $buildDirectory 'MickeyABC.exe') $nativeDir
     $sdlRoot=Split-Path (Split-Path (Split-Path (Split-Path $sdlConfig -Parent) -Parent) -Parent) -Parent
-    Copy-Item -LiteralPath (Join-Path $sdlRoot 'bin/SDL2.dll') -Destination $nativeDir -Force
-    Get-ChildItem -LiteralPath ([IO.Path]::GetDirectoryName($clangTool)) -Filter '*.dll' | Where-Object {$_.Name -match '^(libc\+\+|libunwind|libwinpthread|libgcc|libstdc\+\+)'} | Copy-Item -Destination $nativeDir -Force
+    Install-Binary (Join-Path $sdlRoot 'bin/SDL2.dll') $nativeDir
+    Get-ChildItem -LiteralPath ([IO.Path]::GetDirectoryName($clangTool)) -Filter '*.dll' | Where-Object {$_.Name -match '^(libc\+\+|libunwind|libwinpthread|libgcc|libstdc\+\+)'} | ForEach-Object {Install-Binary $_.FullName $nativeDir}
+    Run-Step $pythonTool @('tools/build_stamp.py','--write')
     Write-Host '[6/7] Preparing your Companion launcher'
     if(!$SkipLauncher){
         $dotnetTool=Get-Command dotnet -ErrorAction SilentlyContinue
@@ -37,3 +68,4 @@ try {
     Write-Host '[7/7] Ready to play'
     Write-Host 'Open Play.cmd. Original game files stay on this computer.'
 } catch {Write-Error ("Setup stopped: "+$_.Exception.Message);exit 1}
+finally {if($setupLock){$setupLock.Dispose()}}

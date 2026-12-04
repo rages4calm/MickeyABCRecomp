@@ -67,5 +67,27 @@ int main(void){
  // An erased native cap invalidates the sign on that same frame.
  classic[320+216]=0;CHECK(wide_compose(0,classic,pal,out));
  CHECK(out[30*392+96]==classic[46*320+24]);
+ // During a pole slide only the native 320 columns receive new draws. The
+ // missing right panel must follow both the camera and the smooth crop.
+ uint8_t *rooms=malloc(ROOM_WIDTH*ROOM_HEIGHT);CHECK(rooms);
+ for(int y=0;y<ROOM_HEIGHT;y++)memset(rooms+y*ROOM_WIDTH,y&255,ROOM_WIDTH);
+ wide_use_room_art(rooms);
+ asset(&c,0x30000,80,184,1);asset(&c,0x50000,64,184,2);
+ wide_asset(&c,"UP0.PNS",0x30000,58910);wide_asset(&c,"UP1.PNS",0x50000,47134);
+ mem_write16(&c,0x2580,0x528e,0);draw(&c,0x3000e,0,0);draw(&c,0x5000e,320,0);
+ for(int offset=8;offset<=168;offset+=8){
+  mem_write16(&c,0x2580,0x528e,(uint16_t)-offset);draw(&c,0x3000e,0,-offset);
+  for(int y=0;y<200;y++)for(int x=0;x<320;x++)classic[y*320+x]=pal[(y+offset)&255];
+  CHECK(wide_compose(0,classic,pal,out));
+  for(int y=0;y<184;y++)for(int x=319;x<392;x++)
+   CHECK(out[y*392+x]==pal[(y+offset+(offset*16+84)/168)&255]);
+ }
+ wide_use_room_art(NULL);free(rooms);
+ // At the lamp, its original dark artwork reaches the left edge. All 72
+ // extra columns fit in the real room on the right without splitting it.
+ mem_write16(&c,0x2580,0x521a,(uint16_t)-168);mem_write16(&c,0x2580,0x528e,0);
+ draw(&c,0x3000e,-168,0);draw(&c,0x5000e,152,0);
+ CHECK(wide_compose(0,classic,pal,out));CHECK(out[0]==classic[0]);CHECK(out[319]==classic[319]);
+ CHECK(out[391]==pal[2]);
  free(saved);free(classic);free(out);free(c.mem);puts("ok: expanded artwork, edge clamping, native center, alpha, dirty clips, and read-only observation");return 0;
 }

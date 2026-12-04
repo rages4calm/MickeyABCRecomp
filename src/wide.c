@@ -3,12 +3,13 @@
 // presentation selects the active floor and preserves native screen-space
 // signs. All added pixels come from the player's original tiles.
 #include "wide.h"
+#include <stdio.h>
 #include <string.h>
 #define CANVAS 640
 #define ORIGIN 160
 #define HEIGHT 200
 #define PAGES 8
-typedef struct {uint32_t address,begin,end,generation;} Background;
+typedef struct {uint32_t address,begin,end,generation;int room_panel,world_x,world_y;} Background;
 static unsigned asset_generation;
 static Background backgrounds[64];
 static unsigned background_count;
@@ -18,10 +19,28 @@ typedef struct {uint8_t pixel[SIGN_HEIGHT][CAP_WIDTH];int loaded;} SignCap;
 static SignCap sign_caps[2];
 static int scene_active;
 static int indoors;
+static const uint8_t *room_art;
+void wide_use_room_art(const uint8_t *pixels){room_art=pixels;}
+int wide_load_room_art(const char *path){
+    static uint8_t pixels[ROOM_WIDTH*ROOM_HEIGHT];
+    FILE *file=path?fopen(path,"rb"):NULL;
+    if(!file)return 0;
+    size_t count=fread(pixels,1,sizeof pixels,file);
+    int complete=count==sizeof pixels&&fgetc(file)==EOF&&!ferror(file);
+    fclose(file);
+    if(!complete)return 0;
+    uint32_t hash=2166136261u;
+    for(size_t n=0;n<sizeof pixels;n++)hash=(hash^pixels[n])*16777619u;
+    if(hash!=0xa8e7e2b4u)return 0;
+    wide_use_room_art(pixels);
+    return 1;
+}
 int wide_width(void){return indoors?WIDE_INDOOR_WIDTH:WIDE_WIDTH;}
 int wide_height(void){return indoors?WIDE_INDOOR_HEIGHT:HEIGHT;}
 typedef struct {
     uint16_t base;int used,bounds,last_x,pass_left,pass_right,left,right,rebuild_sides,camera_x,camera_y;
+    int room_seen,room_x,room_y,room_camera_x,room_camera_y,scrolling_rooms;
+    int side_panel_seen,side_origin_x,side_origin_y;
     struct {uint32_t address,generation;int x,y,h,w,camera,camera_y,used;} placed[16];
     uint8_t pixels[CANVAS*HEIGHT],valid[CANVAS*HEIGHT];
 } WidePage;
@@ -73,8 +92,14 @@ void wide_asset(CPU *c,const char *name,uint32_t a,uint32_t size){
         uint32_t off=dword(c,a+6+4*count+4*n),p=data+off;
         if(p<data||p+16>a+size)continue;
         unsigned stride=word(c,p),h=word(c,p+2);
-        if(stride>=(yard?16:64)&&stride<=320&&h>=160&&h<=200&&p+16+stride*h*4<=a+size)
-            backgrounds[background_count++]=(Background){p,a,a+size,asset_generation};
+        if(stride>=(yard?16:64)&&stride<=320&&h>=160&&h<=200&&p+16+stride*h*4<=a+size){
+            Background bg={p,a,a+size,asset_generation,0,0,0};
+            if(h==184&&(!strcmp(name,"UP0.PNS")||!strcmp(name,"UP1.PNS")||
+                         !strcmp(name,"DN0.PNS")||!strcmp(name,"DN1.PNS"))){
+                bg.room_panel=1;bg.world_x=name[2]=='1'?320:0;bg.world_y=name[0]=='D'?184:0;
+            }
+            backgrounds[background_count++]=bg;
+        }
     }
 }
 void wide_observe(CPU *c){
@@ -97,6 +122,13 @@ void wide_observe(CPU *c){
     if(pitch<span||a+16+pitch*3+span>MEM_SIZE)return;
     Background *background=NULL;for(unsigned n=0;n<background_count;n++)if(backgrounds[n].address==a){background=&backgrounds[n];break;}
     if(background){
+        if(background->room_panel){
+            page->room_seen=1;page->room_x=x-background->world_x;page->room_y=y-background->world_y;
+            page->room_camera_x=page->camera_x;page->room_camera_y=page->camera_y;
+            if(background->world_x==320){
+                page->side_panel_seen=1;page->side_origin_x=page->room_x;page->side_origin_y=page->room_y;
+            }
+        }
         unsigned n=0;for(;n<16;n++)if(page->placed[n].used&&page->placed[n].address==a)break;
         if(n==16)for(n=0;n<16&&page->placed[n].used;n++){}
         if(n==16)n=(a>>4)%16;
@@ -175,16 +207,35 @@ int wide_compose(uint16_t base,const uint32_t *classic,const uint32_t *pal,uint3
         int visible=(end<HEIGHT?end:HEIGHT)-(y>0?y:0);
         if(visible>best){best=visible;top=y<0?0:(y>HEIGHT-h?HEIGHT-h:y);}
     }
-    int left=-(w-320)/2;
+    // The lamp effect begins at the native left edge. The room has a full
+    // extra panel on the right there. Follow the native edge until the room
+    // boundary requires the additional scenery to come from the left.
+    int left=indoors?0:-(w-320)/2;
     if(left<page->left)left=page->left;
     if(left+w>page->right)left=page->right-w;
     if(left<-ORIGIN||left+w>CANVAS-ORIGIN||left>0||left+w<320)return 0;
+    // On the fire pole the original draws only the tiles crossed by its
+    // 320-pixel viewport. The right-hand room is often unloaded. Sample the
+    // imported floor panels using THIS display page's last original draw.
+    int use_art=0;
+    if(indoors&&room_art&&page->room_seen&&page->room_camera_x==page->camera_x&&
+       page->room_camera_y==page->camera_y&&page->room_y<=0&&page->room_y>=-168){
+        int movement=-page->room_y;
+        top=(movement*16+84)/168;
+        if(movement>0&&movement<168)page->scrolling_rooms=1;
+        else if(page->side_panel_seen&&page->side_origin_x==page->room_x&&page->side_origin_y==page->room_y)
+            page->scrolling_rooms=0;
+        use_art=page->scrolling_rooms&&left>=page->room_x&&left+w<=page->room_x+ROOM_WIDTH;
+    }
     // Do not expose an unpainted extension during loading or a page change.
     for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-        int sx=left+x;if(sx<0||sx>=320)if(!page->valid[(top+y)*CANVAS+sx+ORIGIN])return 0;
+        int sx=left+x;if(!use_art&&(sx<0||sx>=320)&&!page->valid[(top+y)*CANVAS+sx+ORIGIN])return 0;
     }
     for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-        int sx=left+x;out[y*w+x]=(sx>=0&&sx<320)?classic[(top+y)*320+sx]:pal[page->pixels[(top+y)*CANVAS+sx+ORIGIN]];
+        int sx=left+x;
+        if(sx>=0&&sx<320)out[y*w+x]=classic[(top+y)*320+sx];
+        else if(use_art)out[y*w+x]=pal[room_art[(top+y-page->room_y)*ROOM_WIDTH+sx-page->room_x]];
+        else out[y*w+x]=pal[page->pixels[(top+y)*CANVAS+sx+ORIGIN]];
     }
     if(top)preserve_sign(classic,pal,out,w,left);
     page->rebuild_sides=0;

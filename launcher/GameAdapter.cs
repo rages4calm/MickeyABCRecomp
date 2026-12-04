@@ -11,6 +11,14 @@ public sealed class GameAdapter : JsonGameAdapterBase
         return AppContext.BaseDirectory;
     }
     public static string InstallRoot { get; } = FindInstallRoot();
+    public static string? ManagedData {
+        get {
+            var configured=Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
+            if(!string.IsNullOrWhiteSpace(configured))return Path.GetFullPath(configured);
+            var adjacent=Path.Combine(InstallRoot,"recompdata");
+            return Directory.Exists(adjacent)?adjacent:null;
+        }
+    }
     private static readonly GameDefinition Game = new(
         "mickey-abc", "Mickey's ABC's: A Day at the Fair",
         "Explore Mickey's house and the fair, one letter at a time. Shaded original artwork, native sound, and no code puzzle.",
@@ -34,7 +42,8 @@ public sealed class GameAdapter : JsonGameAdapterBase
 
     public GameAdapter(string? dataRoot=null) : base(Game,
         new[]{new ProfileDescriptor("original","Original shaded edition","vga-1992-en")},
-        dataRoot ?? Environment.GetEnvironmentVariable("MICKEY_COMPANION_DATA") ?? CompanionDataPaths.DesktopRoot()) { }
+        dataRoot ?? Environment.GetEnvironmentVariable("MICKEY_COMPANION_DATA") ??
+        (ManagedData is string managed ? Path.Combine(managed,"companion") : CompanionDataPaths.DesktopRoot())) { }
 
     private static string Engine => File.Exists(Path.Combine(InstallRoot,"Game","MickeyABC.exe"))
         ? Path.Combine(InstallRoot,"Game","MickeyABC.exe") : Path.Combine(InstallRoot,"build","MickeyABC.exe");
@@ -43,7 +52,9 @@ public sealed class GameAdapter : JsonGameAdapterBase
 
     public override Readiness CheckReady(ProfileDescriptor profile,IReadOnlyDictionary<string,JsonElement> values)
     {
-        if(!File.Exists(Engine)||!File.Exists(Path.Combine(InstallRoot,"generated","image.bin")))
+        if(!File.Exists(Engine)||!File.Exists(Path.Combine(InstallRoot,"generated","image.bin"))
+            ||!File.Exists(Path.Combine(InstallRoot,"generated","indoor-rooms.bin"))
+            ||!File.Exists(Path.Combine(InstallRoot,".local","native-build.id")))
             return new(false,"Choose your original game folder or ZIP, Apply, then run Setup.");
         try {
             using var manifest=JsonDocument.Parse(File.ReadAllText(Path.Combine(InstallRoot,"asset-manifest.json")));
@@ -62,7 +73,7 @@ public sealed class GameAdapter : JsonGameAdapterBase
     public override LaunchPlan BuildLaunchPlan(ProfileDescriptor profile,IReadOnlyDictionary<string,JsonElement> values,bool resume)
     {
         var args=new List<string>{"--data",Path.Combine(InstallRoot,"game_data","vga"),"--window",Value(values,"display.window"),"--speed",Value(values,"game.speed")};
-        if(bool.Parse(Value(values,"display.fullscreen")))args.Add("--fullscreen");
+        if(bool.Parse(Value(values,"display.fullscreen"))||Environment.GetEnvironmentVariable("RECOMPLAUNCHER_MODE")=="bigpicture")args.Add("--fullscreen");
         if(bool.Parse(Value(values,"display.integer")))args.Add("--integer");
         if(bool.Parse(Value(values,"display.widescreen")))args.Add("--widescreen");
         if(!bool.Parse(Value(values,"game.fast_transitions")))args.Add("--slow-transitions");
@@ -70,14 +81,27 @@ public sealed class GameAdapter : JsonGameAdapterBase
         args.Add("--music-volume");args.Add(Value(values,"audio.music_volume"));
         return new(Engine,InstallRoot,args);
     }
+    public static LaunchPlan Preparation(string? source)
+    {
+        var powershell=Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe");
+        var args=new List<string>{"-NoProfile","-ExecutionPolicy","Bypass","-File",Path.Combine(InstallRoot,"tools","setup.ps1"),"-SkipLauncher","-OnlyIfNeeded"};
+        if(source is not null) {
+            args.Add("-Game");
+            args.Add(Path.GetFullPath(source));
+        }
+        Dictionary<string,string>? env=ManagedData is string managed ? new() {["RECOMPLAUNCHER_DATA"]=managed} : null;
+        return new(powershell,InstallRoot,args,env);
+    }
     public override async Task SetupAsync(ProfileDescriptor profile,IProgress<OperationProgress>? progress,CancellationToken token)
     {
         var source=Value(ReadSettings(profile).Values,"setup.source").Trim().Trim('"');
-        if(!Directory.Exists(source)&&!File.Exists(source))throw new IOException("Choose an existing original game folder or ZIP, then Apply.");
+        if(!Directory.Exists(source)&&!File.Exists(source)){
+            if(source==Path.Combine(InstallRoot,"game_data","vga")&&ManagedData is string managed
+               &&Directory.Exists(Path.Combine(managed,"original-vga")))source=Path.Combine(managed,"original-vga");
+            else throw new IOException("Choose an existing original game folder or ZIP, then Apply.");
+        }
         progress?.Report(new("Verifying your game files and preparing the native build. First setup downloads verified development tools.",null));
-        var powershell=Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe");
-        var result=await SetupProcessRunner.RunAsync(new(powershell,InstallRoot,
-            new[]{"-NoProfile","-ExecutionPolicy","Bypass","-File",Path.Combine(InstallRoot,"tools","setup.ps1"),"-Game",source,"-SkipLauncher"}),token);
+        var result=await SetupProcessRunner.RunAsync(Preparation(source),token);
         if(result.ExitCode!=0)throw new IOException("Setup could not finish. "+result.StandardError+"\n"+result.StandardOutput);
         progress?.Report(new("Game files verified. Ready to play.",1));
     }

@@ -46,6 +46,23 @@ static const char *activities="",*scenario_dir;
 static unsigned activity_count,activity_done,wait_serial,last_activity_wait;
 static char active_letter;
 static FILE *scenario_log;
+static char installed_prefix[4096];
+static const char *screenshots_dir="work/screenshots";
+
+// An extracted release can be double-clicked or run from another directory.
+// Keep explicitly supplied paths relative to the caller's working directory.
+static void find_game_resources(void){
+    if(_access("generated/image.bin",4)==0)return;
+    char *base=SDL_GetBasePath();
+    if(!base)return;
+    int n=snprintf(installed_prefix,sizeof installed_prefix,"%s../",base);
+    SDL_free(base);
+    if(n<0||n>=(int)sizeof installed_prefix)installed_prefix[0]=0;
+}
+static const char *game_resource(const char *relative,char *buffer,size_t size){
+    int n=snprintf(buffer,size,"%s%s",installed_prefix,relative);
+    return n>=0&&(size_t)n<size?buffer:NULL;
+}
 static double bios_time,next_frame;
 static PitClock pit_clock;
 static Uint64 performance_origin,performance_hz;
@@ -247,6 +264,25 @@ void native_activity_key(uint16_t key){
     if(trace_input)fprintf(stderr,"Alphabet accepted: %c\n",last_letter);
 }
 
+void native_word_observe(CPU *c){
+    if(!trace_input)return;
+    // The original word-card routine takes a near pointer as its first argument.
+    uint16_t offset=mem_read16(c,c->ss,(uint16_t)(c->sp+4));
+    char word[32];
+    unsigned n=0;
+    for(;n+1<sizeof word;n++){
+        unsigned ch=mem_read8(c,c->ds,(uint16_t)(offset+n));
+        if(!ch)break;
+        if((ch<'A'||ch>'Z')&&ch!=' '&&ch!='-')return;
+        word[n]=(char)ch;
+    }
+    if(!n)return;
+    word[n]=0;
+    fprintf(stderr,"WORD t=%u input=%u cycle=%u area=%u x=%d camera=%d text=%s\n",
+        native_uptime(),activity_count,mem_read16(c,c->ds,0x7160),mem_read16(c,c->ds,0x7744),
+        (int16_t)mem_read16(c,c->ds,0x50d2),(int16_t)mem_read16(c,c->ds,0x521a),word);
+}
+
 void native_activity_observe(CPU *c){
     if(c->ip==0x2c8a&&repeat_requested){
         if(last_letter&&!keyboard_available(&dos.keyboard)){
@@ -254,23 +290,28 @@ void native_activity_observe(CPU *c){
         }
         repeat_requested=0;
     }
-    if(!*activities&&!activity_count)return;
+    if(!*activities&&!activity_count&&!trace_input)return;
     if(c->cs==0x026a&&c->ip==0x2bfa)wait_serial++;
     // Verified VGA alphabet input loop, immediately before it calls the
     // original BIOS keyboard wrapper. Never inject into its flushing paths.
     if(c->cs!=0x026a||c->ip!=0x2c8a||wait_serial<=last_activity_wait)return;
+    if(trace_input)fprintf(stderr,"Alphabet ready: %u\n",wait_serial);
+    last_activity_wait=wait_serial;
+    if(!*activities&&!activity_count)return;
     if(activity_done<activity_count){activity_done=activity_count;activity_event("complete",active_letter);}
     if(!*activities){fprintf(stderr,"SCENARIO COMPLETE activities=%u\n",activity_done);c->halted=1;return;}
-    active_letter=*activities++;last_activity_wait=wait_serial;activity_count++;
+    active_letter=*activities++;activity_count++;
     keyboard_push(&dos.keyboard,scan(SDL_SCANCODE_A+active_letter-'a'),active_letter);
     activity_event("inject",active_letter);
 }
 static void capture_manual(void){
-    _mkdir("work");_mkdir("work/screenshots");
-    char stamp[40],path[128];time_t now=time(NULL);struct tm *local=localtime(&now);
+    if(!strcmp(screenshots_dir,"work/screenshots"))_mkdir("work");
+    _mkdir(screenshots_dir);
+    char stamp[40],path[4096];time_t now=time(NULL);struct tm *local=localtime(&now);
     if(!local)return;
     strftime(stamp,sizeof stamp,"%Y%m%d-%H%M%S",local);
-    snprintf(path,sizeof path,"work/screenshots/mickey-abc-%s-%03u.bmp",stamp,SDL_GetTicks()%1000);
+    int n=snprintf(path,sizeof path,"%s/mickey-abc-%s-%03u.bmp",screenshots_dir,stamp,SDL_GetTicks()%1000);
+    if(n<0||n>=(int)sizeof path)return;
     const char *saved=shot;shot=path;frame(1);shot=saved;
 }
 static uint8_t scan(SDL_Scancode s)
@@ -441,21 +482,46 @@ static int verify_batch(void){
 int main(int argc,char **argv)
 {
     if(argc==2&&!strcmp(argv[1],"--verify-batch"))return verify_batch();
-    const char *data=DEFAULT_DATA;
+    const char *data=NULL;
     const char *audio_path=NULL;
     for(int i=1;i<argc;i++){
-        if(!strcmp(argv[i],"--headless"))headless=1;
+        if(!strcmp(argv[i],"--no-launcher"))continue;
+        else if(!strcmp(argv[i],"--help")||!strcmp(argv[i],"-h")){
+            puts("Mickey's ABC's native game\n"
+                 "  --widescreen | --original      Expanded or original picture\n"
+                 "  --fullscreen | --windowed      Fullscreen or windowed play\n"
+                 "  --window WIDTHxHEIGHT          Window dimensions (minimum 640x400)\n"
+                 "  --slow-transitions | --fast-transitions\n"
+                 "  --speed 0.5..4                 Game and music timing (default 1)\n"
+                 "  --music-volume 0|25|50|75|100  FM level independent of voices\n"
+                 "  --mute | --sound               All sound off or on\n"
+                 "  --integer | --fractional       Square integer pixels or fitted aspect\n"
+                 "  --data DIRECTORY               Override the imported original data path\n"
+                 "  F2 repeats a letter. F10 opens settings. F12 takes a screenshot.");
+            return 0;
+        }
+        else if(!strcmp(argv[i],"--headless"))headless=1;
         else if(!strcmp(argv[i],"--hidden"))hidden=1;
         else if(!strcmp(argv[i],"--trace-input"))trace_input=1;
         else if(!strcmp(argv[i],"--activities")&&i+1<argc){activities=argv[++i];for(const char *p=activities;*p;p++)if(*p<'a'||*p>'z')return 1;}
         else if(!strcmp(argv[i],"--scenario-dir")&&i+1<argc)scenario_dir=argv[++i];
         else if(!strcmp(argv[i],"--capture-dir")&&i+1<argc)capture_dir=argv[++i];
+        else if(!strcmp(argv[i],"--capture-ms")&&i+1<argc){
+            char *end=NULL;
+            long interval=strtol(argv[++i],&end,10);
+            if(*end||interval<50||interval>60000){fprintf(stderr,"Capture interval must be 50 to 60000 ms\n");return 1;}
+            capture_ms=(Uint32)interval;
+        }
         else if(!strcmp(argv[i],"--fullscreen"))start_fullscreen=1;
+        else if(!strcmp(argv[i],"--windowed"))start_fullscreen=0;
         else if(!strcmp(argv[i],"--widescreen"))widescreen=1;
+        else if(!strcmp(argv[i],"--original"))widescreen=0;
         else if(!strcmp(argv[i],"--slow-transitions"))fast_transitions=0;
+        else if(!strcmp(argv[i],"--fast-transitions"))fast_transitions=1;
         else if(!strcmp(argv[i],"--menu"))menu_open=paused=1;
         else if(!strcmp(argv[i],"--window")&&i+1<argc){if(sscanf(argv[++i],"%dx%d",&window_w,&window_h)!=2||window_w<640||window_h<400)return 1;}
         else if(!strcmp(argv[i],"--mute"))muted=1;
+        else if(!strcmp(argv[i],"--sound"))muted=0;
         else if(!strcmp(argv[i],"--music-volume")&&i+1<argc){
             char *end;
             const char *value=argv[++i];
@@ -466,6 +532,7 @@ int main(int argc,char **argv)
             music_volume=(int)level;
         }
         else if(!strcmp(argv[i],"--integer"))integer_scale=1;
+        else if(!strcmp(argv[i],"--fractional"))integer_scale=0;
         else if(!strcmp(argv[i],"--speed")&&i+1<argc){game_speed=atof(argv[++i]);if(game_speed<0.5||game_speed>4){fprintf(stderr,"Speed must be between 0.5 and 4\n");return 1;}}
         else if(!strcmp(argv[i],"--record-audio")&&i+1<argc)audio_path=argv[++i];
         else if(!strcmp(argv[i],"--profile"))profile_hits=calloc(MEM_SIZE,sizeof(*profile_hits));
@@ -481,13 +548,23 @@ int main(int argc,char **argv)
     if(scenario_dir){char path[1024];snprintf(path,sizeof path,"%s/events.jsonl",scenario_dir);scenario_log=fopen(path,"w");if(!scenario_log){fprintf(stderr,"Cannot create scenario log\n");return 1;}}
     SDL_SetMainReady();
     if(SDL_Init(SDL_INIT_TIMER|SDL_INIT_EVENTS|(headless?0:SDL_INIT_VIDEO|SDL_INIT_AUDIO))){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
+    find_game_resources();
+    char data_path[4096],image_path[4096];
+    if(!data)data=game_resource(DEFAULT_DATA,data_path,sizeof data_path);
+    if(!data||!game_resource("generated/image.bin",image_path,sizeof image_path))return 1;
+    const char *configured_shots=getenv("MICKEY_SCREENSHOTS");
+    if(configured_shots&&*configured_shots)screenshots_dir=configured_shots;
     host_wait_init();
     if(cpu_alloc_mem(&cpu_state))return 1;
     opl_init();
     sb_init(&cpu_state);
     if(audio_path){audio_record=fopen(audio_path,"wb");if(!audio_record){fprintf(stderr,"Cannot record audio: %s\n",audio_path);return 1;}uint8_t blank[44]={0};fwrite(blank,1,44,audio_record);}
-    FILE *f=fopen("generated/image.bin","rb");
+    FILE *f=fopen(image_path,"rb");
     if(!f||fread(cpu_state.mem,1,MEM_SIZE,f)!=MEM_SIZE){fprintf(stderr,"Missing generated/image.bin; run tools/lift_mickey.py\n");return 1;}fclose(f);
+    char atlas_path[4096];
+    if(!EGA_BUILD&&!wide_load_room_art(game_resource("generated/indoor-rooms.bin",atlas_path,sizeof atlas_path))){
+        fprintf(stderr,"Missing or invalid indoor artwork; rerun Setup\n");return 1;
+    }
     dos_init(&dos,&cpu_state,data);dos.poll_events=poll;g_host_pump=pump;
     CPU *c=&cpu_state;c->cs=ENTRY_CS;c->ip=ENTRY_IP;c->ss=ENTRY_SS;c->sp=ENTRY_SP;c->ds=c->es=0x100;c->flags=FLAG_IF|2;
     // The original chains its timer ISR to the ROM BIOS handler. Provide

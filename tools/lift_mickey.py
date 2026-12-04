@@ -14,7 +14,7 @@ import argparse
 
 ROOT = Path(__file__).resolve().parents[1]
 PC = ROOT / 'tools/pcrecomp'
-sys.path[:0] = [str(PC / 'tools/disasm'), str(PC / 'tools/lift')]
+sys.path[:0] = [str(ROOT / 'tools'), str(PC / 'tools/disasm'), str(PC / 'tools/lift')]
 import decode16
 import lift16
 from decode16 import Decoder, OpType
@@ -57,6 +57,10 @@ def main():
     mem, entry, stack, module_size,raw = image(profile)
     out = ROOT / 'generated'
     out.mkdir(exist_ok=True)
+    if profile.get('edition')=='vga':
+        from indoor_art import write_rooms
+        manifest=json.loads((ROOT/'asset-manifest.json').read_text())
+        write_rooms(ROOT/profile['data_root'], out/'indoor-rooms.bin', manifest)
     image_path=out/'image.bin'
     if not image_path.exists() or image_path.read_bytes()!=mem:image_path.write_bytes(mem)
     seeds = {entry}
@@ -217,6 +221,7 @@ def main():
         else:
             enqueue(seg,nxt)
         if profile.get('edition')=='vga':
+            if seg==0x094a and off==0x1446:body='native_word_observe(cpu);\n'+body
             if seg==0x1a0d and off in (0x35a,0x361):body='native_asset_begin(cpu);\n'+body
             if seg==0x1a0d and off in (0x528,0x54b,0x568,0x7aa,0x7cd,0x7ea):body='native_bitmap_observe(cpu);\n'+body
             if seg==0x026a and off in (0x2bfa,0x2c8a):body='native_activity_observe(cpu); if(cpu->halted)return 1;\n'+body

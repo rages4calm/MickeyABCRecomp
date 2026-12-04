@@ -13,6 +13,7 @@
 /.local/
 __pycache__/
 /game_data/
+/recompdata/
 /packages/
 /launcher/bin/
 /launcher/obj/
