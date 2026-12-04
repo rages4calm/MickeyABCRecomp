@@ -1,0 +1,6 @@
+[submodule "tools/pcrecomp"]
+	path = tools/pcrecomp
+	url = https://github.com/sp00nznet/pcrecomp.git
+[submodule "third_party/companion_launcher"]
+	path = third_party/companion_launcher
+	url = https://github.com/rages4calm/companion-launcher.git

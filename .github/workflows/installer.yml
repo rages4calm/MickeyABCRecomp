@@ -1,0 +1,15 @@
+name: Windows installer
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  installer:
+    uses: sp00nznet/recomp-launcher/.github/workflows/installer.yml@005639c34bc2fc3096219fce2bd0a5ea13f8ac5b
+    with:
+      name: MickeyABC-Installer
+      platforms: windows
+      launcher-ref: 005639c34bc2fc3096219fce2bd0a5ea13f8ac5b

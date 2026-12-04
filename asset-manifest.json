@@ -1,0 +1,414 @@
+{
+  "edition": "1992 English VGA / shaded artwork",
+  "executable": "MICKPVGA.EXE",
+  "files": {
+    "AIRPLANE.PVS": {
+      "size": 1923,
+      "sha256": "1b40b98bf47feeaa795e3df076206b392c22e56b1ef5886ce5e6210a8c5417b5"
+    },
+    "ALPHA.NNV": {
+      "size": 27294,
+      "sha256": "1f7693fea0c87de46e48f2ac549820d87baf562c3f0fb87fdbe82e55a7d8723f"
+    },
+    "ALPHA1.NNV": {
+      "size": 21009,
+      "sha256": "d566e1c8e7ae250ea7b90044a1eec4e4d8ca2cac95ccdb73955ec5e7d2c4c523"
+    },
+    "ALPHA11.NNV": {
+      "size": 22268,
+      "sha256": "b84145b3a820c1758726c7c37f7c63de0a11fb910269db40b6f2ec662a1ef140"
+    },
+    "ALPHA12.NNV": {
+      "size": 25379,
+      "sha256": "2707de4fc671b1cb5c9d6b0c07786a06c172fbacc57ab53e4647f2db8039fa61"
+    },
+    "ALPHA13.NNV": {
+      "size": 6967,
+      "sha256": "ce9149e6722e9ee71c55488dff84c5819700271835c0226bd43326d2624277e0"
+    },
+    "ALPHA14.NNV": {
+      "size": 9196,
+      "sha256": "0c693862f27def2aeeb379766de8dacc37548e569fbf024f845a5e2c4436027f"
+    },
+    "ALPHA15.NNV": {
+      "size": 12149,
+      "sha256": "1f7bc3c94946d2511062fcf715299666e8b16c1c9140dee60f369a4dbb386ae8"
+    },
+    "ALPHA16.NNV": {
+      "size": 10059,
+      "sha256": "506394c1fcf496c128e134817bc2a6a82d409d4f14aeea9f6d520f0da8ac13e9"
+    },
+    "ALPHA17.NNV": {
+      "size": 10338,
+      "sha256": "31d7ffd18c8a286407b8b65e0143c8aee76d3ee81d15c26261688a8c8b8a68a8"
+    },
+    "ALPHA19.NNV": {
+      "size": 9773,
+      "sha256": "cbbd71f342b78e367b62e1bff98001d3f3316c4550e21aa23e9d9ba4fd711ce2"
+    },
+    "ALPHA2.NNV": {
+      "size": 14390,
+      "sha256": "aaada80e87fca9f706f02acc7d3c38f2aeaedaecb73fd630e072048cb6adb816"
+    },
+    "ALPHA20.NNV": {
+      "size": 7895,
+      "sha256": "288e18ee685f98f5f6de21831735e9bc38dc8ca6611ee64b1386641bf48fca2d"
+    },
+    "ALPHA21.NNV": {
+      "size": 8150,
+      "sha256": "afab31f190f6e5135319d5ef142f13e53f7d9b113e24dd445c897f17f2b6b3ca"
+    },
+    "ALPHA22.NNV": {
+      "size": 11508,
+      "sha256": "5da0db69e07e726d0ee851dae1bcbc33998c430f225680c3bc2b463f8b1d3b04"
+    },
+    "ALPHA23.NNV": {
+      "size": 6633,
+      "sha256": "9ce6a467257d022bf08aec87ea9b7cfabb4e95feb121d2aabe2f304962aa1fa0"
+    },
+    "ALPHA25.NNV": {
+      "size": 12364,
+      "sha256": "031c57ccec5fe99df8e5bc7b366bf2f83dbf334ce44dc24817e95bdc5f4a7495"
+    },
+    "ALPHA26.NNV": {
+      "size": 6805,
+      "sha256": "da2650033cf020989229af5f907427a8d4aa7dbbb5947b3a548f995c7832826a"
+    },
+    "ALPHA27.NNV": {
+      "size": 10376,
+      "sha256": "b5c3230c0e9e4b14d1a8318a29a636b8a346558143d4ea38cb26e8bb33bc0d04"
+    },
+    "ALPHA28.NNV": {
+      "size": 17355,
+      "sha256": "5e9eb12d719636979f9ea958dc2f99c8860d2a145c0b83ddf635884429d9926d"
+    },
+    "ALPHA3.NNV": {
+      "size": 10392,
+      "sha256": "dff53663a6f5e3ec83453f860a6d7031135629d9370161ab8e8ce6794eb84412"
+    },
+    "ALPHA30.NNV": {
+      "size": 18695,
+      "sha256": "5ffd50784fdafd4ccba677323b1694fc70333b0002f68a7290ed539fbf33871d"
+    },
+    "ALPHA4.NNV": {
+      "size": 14314,
+      "sha256": "064b702e06687dd2a8646b6953e77d6584ddbfa7a6c4bf414a460d59946233c4"
+    },
+    "ALPHA5.NNV": {
+      "size": 14006,
+      "sha256": "ef92db0d34f14382fa67086fee630ea42c23de7449aa875b730a925b0a064418"
+    },
+    "ALPHA6.NNV": {
+      "size": 12211,
+      "sha256": "1e2cb07753c8a0e6d29786eced76001891c53a9594363f50731f45ecc8ca476f"
+    },
+    "ALPHA7.NNV": {
+      "size": 9563,
+      "sha256": "6c17739650c2c04bdcbb792a6e690d2a8bb52676ed54fbac220c9086a7a1fc65"
+    },
+    "ALPHA8.NNV": {
+      "size": 14627,
+      "sha256": "2367a3e7fa343eae46a288dfd17b7fa8a1935d2dad62fb0407f0b2f3b019ed50"
+    },
+    "ANIMAL.PVS": {
+      "size": 12564,
+      "sha256": "4c419a9817dd09ffa18e966055951d3b8f59cb2b59f58dc2cdcce36695150dff"
+    },
+    "BARNVANE.PVS": {
+      "size": 2326,
+      "sha256": "ce1c345635cee40b58afb029e5f9f99e296589689056b91e1d2a6cf95334f6d8"
+    },
+    "BATHROOM.PVS": {
+      "size": 7322,
+      "sha256": "e4adf081ae78792a9d484cca9853f8fc8dfb1fa24cbdf80733224d94359dbc04"
+    },
+    "BEDROOM.PVS": {
+      "size": 9205,
+      "sha256": "333871dea67f32657250d5be22bec03dedb8f9d4df38959babe04c0892aa1cc0"
+    },
+    "CHICKEN.PVS": {
+      "size": 2688,
+      "sha256": "52127f5329d3004a5290e4fdc690489f6798c2a2e08e3b9f745525a84e4e217d"
+    },
+    "CLIMPOLE.PVS": {
+      "size": 3451,
+      "sha256": "466a045205c016d33bbbe63ee305aeff87947f493bd3d4585d4d072083c03df3"
+    },
+    "CLOSET.PVS": {
+      "size": 25538,
+      "sha256": "c184e542d2a090f47b2ab71b437b337338379ceb370bae92cecf7e63ceec827a"
+    },
+    "CONTESP.PVS": {
+      "size": 6210,
+      "sha256": "fc64e9ed3809a7d1f2a4c2f05b6fc04a08563d516c1e23f0d5db006de94ca312"
+    },
+    "CONTESW.PVS": {
+      "size": 7180,
+      "sha256": "6923e023c29bfc4955e2ce6059a3896a37959da3841af28efc00e8f4946796c4"
+    },
+    "CREDIT.PVS": {
+      "size": 8453,
+      "sha256": "293016bf589681389b12e74dfaae2cc283e1d44867ab2e4fc8ec78434c9d8635"
+    },
+    "CREDITS.KMS": {
+      "size": 694,
+      "sha256": "f6ee434636051f86f6b5bedfe41423caafbd412245ef53b9b0ecb5afae2f0bd7"
+    },
+    "DN0.PNS": {
+      "size": 27387,
+      "sha256": "62c19a8e026c68371782af5f457a44258e095c905f07176edea8446220255b8e"
+    },
+    "DN1.PNS": {
+      "size": 18612,
+      "sha256": "8ca92362898b9652d87ee3d70133165f38a5d838a06b4575ec75d29f1edda754"
+    },
+    "DONALD.PVS": {
+      "size": 6974,
+      "sha256": "62bb8e1e546b427bbba6d2f6764a65b178aabf4f50345a429c9780e4849f96a2"
+    },
+    "DOOR.PVS": {
+      "size": 1640,
+      "sha256": "01784e1beb816e55b5d8806da30f82f8c99730e2d06c921833c263742e56e450"
+    },
+    "DUCK.PVS": {
+      "size": 3187,
+      "sha256": "d04c0855e5bfa918c423a38f1ba2a1628a5ef4cb4156e14e567b64da01c36273"
+    },
+    "FAIR3.KMS": {
+      "size": 2380,
+      "sha256": "db9ba90e3af88c9b7acad8ec05cca9302b70465bc55c495b4665af7ae15ebcdc"
+    },
+    "FAR0.PNS": {
+      "size": 29297,
+      "sha256": "7788302ad387c404e73fd2cd5c455ea828ba01f5fca69f4c4889c580f7589ac3"
+    },
+    "FAR1.PNS": {
+      "size": 32787,
+      "sha256": "011af4177bc045df5194480cd214ad6499878eb1ca5d7605d964b69ec381efe5"
+    },
+    "FAR2.PNS": {
+      "size": 31911,
+      "sha256": "15e28d58c929be9b8f7bb06da69ea800e1d78f9c299f6faf5aba46707e6784bd"
+    },
+    "FAR3.PNS": {
+      "size": 31831,
+      "sha256": "37f51f3aaf3e36dbf7eebb7f13758d58e65db86fff2dff3d9ae0a12c187f440a"
+    },
+    "FRIDGE.PVS": {
+      "size": 23108,
+      "sha256": "4db3075919f6ad331c5b5be6815635cca6d0405639286e67b18f2128723296c5"
+    },
+    "FROG.PVS": {
+      "size": 2649,
+      "sha256": "0dff49324732493638ec9272ae90182f99beab5e6a41a57c34e322e15e8fe8cd"
+    },
+    "GOPKIT.PVS": {
+      "size": 5189,
+      "sha256": "6284980cd58ea617cd65632981eae8030f70b32ac69c2c2ec84524f02a0d7e4f"
+    },
+    "HOUSE.KMS": {
+      "size": 2150,
+      "sha256": "720ecccf18af907272a5fba69cd3d3abc5cb8f12644de97148bc83f9ee3d1130"
+    },
+    "HOUSE.PVS": {
+      "size": 4738,
+      "sha256": "128f69f42b8a095353d7680de721fe3f2d5925d22e6d8f10a8d01f407b7ca3f5"
+    },
+    "ICECREAM.PVS": {
+      "size": 13515,
+      "sha256": "190df009e4ab1ca8c62775b1ab4bcd8e319465bf348c9fe405decde31df11d03"
+    },
+    "JELLY.PVS": {
+      "size": 5616,
+      "sha256": "cb7463c5af18d788195b1e4883f9f245af8778d286c72c6176d4b566ab0d0fca"
+    },
+    "JUMP.PVS": {
+      "size": 3596,
+      "sha256": "c150d2774fd589bf237dafc7776550cb722fc8f33c6772e3d255a4223ad4ecbe"
+    },
+    "KEY.PVS": {
+      "size": 3360,
+      "sha256": "8d0aec04b185ee95db176b8ea3f8272789df29209416b17f01e4a2a13bfa0ec6"
+    },
+    "KITCHEN.PVS": {
+      "size": 12692,
+      "sha256": "5a6abacd2e1e8b8ec0062195bbdba0f9f4965a7c37decaa3f187ba5622d87674"
+    },
+    "LADDER.PVS": {
+      "size": 1430,
+      "sha256": "04cc08ff4fda1db36092cc500195f26d64d40628dd3b49dce2c785c3ba7fbf0c"
+    },
+    "LAUGH.PVS": {
+      "size": 1403,
+      "sha256": "a62f4ded6b9736d5d2ed5d7958e98deabb69ca06c4aa2e6788181f4fbf3c1033"
+    },
+    "LD0.PNS": {
+      "size": 12360,
+      "sha256": "ea984611720c726d879d58e565ae66899a5bba90860e4f43d2a84ec35eb2a9d7"
+    },
+    "LD1.PNS": {
+      "size": 14517,
+      "sha256": "219584d721136450f5b35804b606958826bc9f3508a3cf956a826b563e46a960"
+    },
+    "LIGHT.PVS": {
+      "size": 2736,
+      "sha256": "7f901369a29ccbc87dde624cabb8bd20d82c651e8a5e80f3b635cc0e6585025d"
+    },
+    "LOGO.NNV": {
+      "size": 49546,
+      "sha256": "c7c9b7ac8ead0cee460e2c4b3e15793f33df50e097b8eb39d203c43268e3d265"
+    },
+    "LOWER.PVS": {
+      "size": 1920,
+      "sha256": "b47404ca4715f817e78e706b8415fb97a73747e6c75bcfa8d6bb07c8121e9a89"
+    },
+    "LU0.PNS": {
+      "size": 11270,
+      "sha256": "08dc53ba3068d5c02efedced3d73ebdb11b635bfffa23ad6d7034e47e745fa70"
+    },
+    "LU1.PNS": {
+      "size": 20661,
+      "sha256": "a22210a477d497e064d35491df2bc22148b9fbffd9824a8c8d5a05dba7ae49f3"
+    },
+    "LVROOM.PVS": {
+      "size": 22062,
+      "sha256": "b6b0e64e99df671c9c28b536904bd60f53a5048e04b75e1f118bd6d4f5153e45"
+    },
+    "MENU.PVS": {
+      "size": 22694,
+      "sha256": "0d45fa6ba1c44f14195cdc822382ea5b1a943552391471ecaf48620fee26acec"
+    },
+    "MICKEY.PVS": {
+      "size": 14785,
+      "sha256": "3e19265bf622a3ba386e24f56eb900cecf20dc009c1d28deac0e79f376e4ce71"
+    },
+    "MICKPVGA.EXE": {
+      "size": 170884,
+      "sha256": "d8dde3974fbd9823b17e0b770f4cd71ba811604ae960326f89f86106247685a4"
+    },
+    "MILK.PVS": {
+      "size": 3391,
+      "sha256": "a656baa94c278d7521c8a84923d4945447e4b4a61ed933bfba9d6111345f195e"
+    },
+    "OWL.PVS": {
+      "size": 2681,
+      "sha256": "cb6609f0f5ed00bc920c734a1b988600fd2142006513203320fa8f66a5ab5937"
+    },
+    "PAUSE.PVS": {
+      "size": 1833,
+      "sha256": "6bb032be4e549ab170130ecaecf70197595b64855cf3bd0302025549a2eb5939"
+    },
+    "PCABC.SFX": {
+      "size": 3780,
+      "sha256": "b53c05cfcadbc0156b81c9c0980d8e90e6bfd7e1eb2a2e06fb59a4c65eb9c4a6"
+    },
+    "PCABCFX.VCE": {
+      "size": 5660,
+      "sha256": "df87b5f4b84e5c01f4ae34248a16cd58d090e39666d5677e0fbfd3901de096cd"
+    },
+    "PIG.PVS": {
+      "size": 1576,
+      "sha256": "4c2a268dcb96798b2ccebe30e41fda41245740aa1d9b3e1a6c5a087c61dfa11f"
+    },
+    "PLUTO.PVS": {
+      "size": 3978,
+      "sha256": "141c9ba028c78b1a2d27d46ce0019dae866b903ed4a4a17776a6d58677ebe2e6"
+    },
+    "QUAIL.PVS": {
+      "size": 751,
+      "sha256": "d167c1d72184bcb87f66ad4bec0e4a2bf99fe01b5a5ba80b93386d7d8c8fe15d"
+    },
+    "QUIET.PVS": {
+      "size": 2665,
+      "sha256": "525a9eb1f3c0f7d976bd293116c21ccd7f21e7c407a7cabd1ec0ee579e8f066d"
+    },
+    "RIBBON.PVS": {
+      "size": 6371,
+      "sha256": "bb091155967029b2564a02f869dea94cab3cbb84919fa7dda832d3cc40f2323c"
+    },
+    "SACK.PVS": {
+      "size": 3238,
+      "sha256": "7b42a95f036b3ef8be578390fec794de93106dbcf820e7039a22f58f688e0901"
+    },
+    "SB15.DRV": {
+      "size": 4892,
+      "sha256": "1d47c1ebff214ef45355d8f342bad4956b255d3edb9b96f6abcd006b0d83d9c5"
+    },
+    "SBABC.VCE": {
+      "size": 3176,
+      "sha256": "cbd1d4dd844a3c4e073865e46c2eb79f36ec380951bb16c47084d11af4c63689"
+    },
+    "TDABC.SFX": {
+      "size": 3780,
+      "sha256": "6f71ea94253be85719f3d885ae24b2920127c2424050db23121635a52961ace8"
+    },
+    "TDABC.VCE": {
+      "size": 2717,
+      "sha256": "165e62c51f726f08b95baf6a002173b98ce6791c97d1f50cda36aa2878846496"
+    },
+    "TDABCFX.VCE": {
+      "size": 5361,
+      "sha256": "dd4514dd7532a5944277c2c66c4593ef98eb00faf966a7fea8a4269a9fc6a598"
+    },
+    "TITLE.KMS": {
+      "size": 694,
+      "sha256": "f6ee434636051f86f6b5bedfe41423caafbd412245ef53b9b0ecb5afae2f0bd7"
+    },
+    "TITLE.PVS": {
+      "size": 25710,
+      "sha256": "ce946f76b4ec1a30f07b152160550a413454cbd266905c1d67ca379917a2c087"
+    },
+    "TREE.PVS": {
+      "size": 4494,
+      "sha256": "99783f58a686888cc4e95a7b388d5330f845ed5b9b4f03a0f5641f7acec58f68"
+    },
+    "UNICYCLE.PVS": {
+      "size": 4424,
+      "sha256": "8de568e4f0c485709af1fd7f5c50565513841b9ef163a86ff6e2b9e67549e22f"
+    },
+    "UP0.PNS": {
+      "size": 23835,
+      "sha256": "bccd39fde8b86c5c816a8b6cfeb3d77f581e4483ea2549b945cb8d7e9e893644"
+    },
+    "UP1.PNS": {
+      "size": 19499,
+      "sha256": "12e40dca7624f02320a6d3361eaf02cb1f2c625ab9a797c49bb5ce4b804fa718"
+    },
+    "UPPER.PVS": {
+      "size": 2150,
+      "sha256": "6043a0169cff4fbc26545e4c6e6152997031570e2c8e4d72f7dbfb08f9103cf0"
+    },
+    "UPSIDOWN.PVS": {
+      "size": 2084,
+      "sha256": "5fe05ef0c7846ecacfaa5a2b9cc13873e608f1ab1e6ce10546476223f0a65297"
+    },
+    "VDISK.PVS": {
+      "size": 27265,
+      "sha256": "f504e50db137129048f8f954e884c3df705d8e4b290b9349c6231c55ba085f5d"
+    },
+    "WALKY.KMS": {
+      "size": 820,
+      "sha256": "4a23b5be41f8216d46fc90f9a632ac2b30b3b0b5c63994ee74ebcbabfa424437"
+    },
+    "X-RAY.PVS": {
+      "size": 3232,
+      "sha256": "0ae92b673901d9551d74367a227ca8978d1f480afc9ce687018aa233805b08e1"
+    },
+    "YARDROAD.PVS": {
+      "size": 54089,
+      "sha256": "f288393564fea786451456de821bc5a7fb096b61bc7f59261c78af2dedf2c72c"
+    },
+    "YELL.PVS": {
+      "size": 2188,
+      "sha256": "9c83af019ceeae5c64a06cc56d96847a2367da4e303f5f9d53d4e90efd42ec53"
+    },
+    "YOLK.PVS": {
+      "size": 1351,
+      "sha256": "4d7632b0fdab04e40542078b4eb3e605a4336bf07dfe54904e405b99ca0ac3a6"
+    },
+    "ZUCHINI.PVS": {
+      "size": 5742,
+      "sha256": "4a6ea985d90352acc6e38c1f29751a738ca93bec46e1d7ba9f84807f0597fe73"
+    }
+  }
+}

@@ -1,0 +1,79 @@
+# Validation
+
+Tests must not interfere with the owner's desktop. Routine native runs use
+both SDL dummy drivers, time limits, scripted keyboard input, captured files,
+and retained logs under ignored `work/` or `.local/` paths.
+
+Real Companion rendering uses `tools/hidden_run.py`. It creates a separate
+Windows desktop, never switches the input desktop, supplies scratch settings,
+and records isolation details. No physical mouse, keyboard, or controller
+input is used. Other projects are read-only references.
+
+## CPU and sound
+
+```powershell
+$env:PATH=(Resolve-Path Game).Path+';'+$env:PATH
+$env:SDL_VIDEODRIVER='dummy'
+$env:SDL_AUDIODRIVER='dummy'
+# Use ctest from the portable CMake toolchain if not on PATH.
+ctest --test-dir .local/player-build --output-on-failure
+python tools/verify_blocks.py
+```
+
+The CPU self-test covers arithmetic and flags (217 checks). The native block
+probe compares 96 deterministic compiled blocks against Unicorn x86-16,
+including registers, defined flags, memory, and control flow. It excludes I/O,
+REP, undefined-flag cases, and 16-bit stack-wrap cases Unicorn does not model
+correctly. Sound Blaster checks cover DSP reset, DMA sample order including the
+last sample, and one-shot IRQ delivery. These are not whole-game proofs.
+
+## Actual Companion launch
+
+```powershell
+dotnet run --project tests/CompanionProbe -- .local/companion-probe-fresh
+python tools/hidden_run.py --output .local/ui-probe-fresh --timeout 25 -- Companion/mickey-abc.Companion.exe --smoke-test .local/ui-probe-fresh/pages
+```
+
+The launch probe saves and reloads actual adapter settings, obtains its real
+launch plan, runs the native executable with dummy drivers and a three-second
+limit, checks the original executable hash is unchanged, and captures the
+title. The rendered-page probe captures all six Companion pages on a separate
+desktop. The output directories must be fresh.
+
+## Route and visual qualification
+
+`tools/smoke_activities.py` is a development route scanner, not a completion
+certificate. Its scripted input timing must be checked against captured scenes.
+The initial house/fair scans completed without static misses, but inspection
+showed the fair runs were still in the bedroom; that evidence does not qualify
+the fair or all activities. Inputs during animations can be discarded by the
+original game. Preserve this distinction in release notes.
+
+Native `--capture-dir` records periodic BMPs during a bounded headless run;
+create the output directory first. `--trace-input` records injection times.
+Review the captures and confirm the intended scene/activity before calling a
+route covered. A black capture never qualifies visible gameplay.
+
+Audio can be recorded to WAV with `--record-audio`. Buffer/sample counters and
+nonzero PCM prove data flow; they do not prove correct pitch, timing, or human
+listening quality. No physical audio output is used in automated tests.
+
+## Import and setup
+
+The importer was checked with the supported shaded ZIP (102 matching files)
+and the owner's different EGA directory. The different edition was rejected
+without changing the active imported executable. A pinned portable toolchain
+build and self-contained Companion publish succeeded on the development host.
+This is not a clean-machine Windows installer qualification.
+
+## Publication boundary
+
+Before publishing, inspect staged paths and run:
+
+```powershell
+python tools/pcrecomp/tools/audit_repo.py .
+```
+
+Never track original assets, generated translations, game executables, private
+captures, or saved game data. Source metadata and hashes are distributable
+project inputs; they do not grant a license to redistribute the original game.
