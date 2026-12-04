@@ -32,7 +32,9 @@ The starting routes wake Mickey, verify the house or fair by matching an origina
 
 All 104 independent starting routes completed at 1× with zero missing static targets and zero gameplay fallbacks. The reviewer checked 555 post-input pictures and found 377 complete, pixel-exact word-sign frames covering every starting route. It found zero split signs, altered glyphs or scaling errors. The median per-route mean SDL software rendering cost was 1.167 ms per frame, with a maximum of 1.471 ms.
 
-A continuous tour performs all house and fair letters at 1× in one process per case. It wakes Mickey, plays the house activities, travels to the fair, returns home from the entrance, re-enters the fair, and finishes its alphabet. Each tour checks 54 keyboard acknowledgements and completions, expected area transitions, expanding scenery, and non-silent audio for every activity. This runs the original game loop throughout the session.
+All 20 additional uppercase words and all 18 additional lowercase words also passed at 1× and 4×. At 1× every reachable word in the table was selected by normal gameplay and verified on a complete, full-size sign. The checks also verified the lowercase replacement signs on the same input turns as the two uppercase character names.
+
+The continuous tours played all house and fair letters at 1× in one process per case. They woke Mickey, played the house activities, traveled to the fair, returned home from the entrance, re-entered the fair, and finished its alphabet. Both passed 54 keyboard acknowledgements and completions, expected area transitions, expanded scenery, and non-silent audio for every activity. The uppercase recording ran 581.177 seconds and the lowercase recording ran 599.587 seconds. The game delivered 3,445,504 and 3,433,984 digitized source samples respectively, with zero clipped output samples during activities.
 
 ## Picture and timing
 
@@ -81,13 +83,16 @@ Use CTest from the downloaded portable CMake toolchain if needed. All eight suit
 dotnet run --project tests/CompanionProbe -- .local/companion-check
 python tools/hidden_run.py --output .local/companion-pages --timeout 25 -- Companion/mickey-abc.Companion.exe --smoke-test .local/companion-pages/pages
 python tests/managed_install.py path/to/player-package.zip path/to/original-game.zip .local/managed-check
+python tests/direct_launch.py ".local/direct launch check"
 ```
 
-The Windows cold-profile test used an empty portable tool cache and an operating-system-only PATH. It downloaded five pinned tools, imported 102 files and reached a native title capture with 127 colors. The standalone sp00nznet installer also completed on a fresh profile with an empty NuGet cache, downloading six portable tools including .NET and building both Companion and the game. These checks used private original files on the development host.
+The Windows cold-profile test used an empty portable tool cache and an operating-system-only PATH. It downloaded five pinned tools, imported 102 files and reached a native title capture with 127 colors. The standalone sp00nznet installer built from `fc7ba68` also completed on a fresh profile with an empty NuGet cache, downloading six portable tools including .NET, building both Companion and the game, and reaching the same native title. These checks used private original files on the development host.
 
 Managed installation uses the release manifest's preparation and launch commands. With a privately supplied original ZIP, the test verified all 102 retained files, matched the native title picture by hash, and observed a configured 1.5× speed. A second preparation preserved the build outputs. After the input ZIP was removed, preparation repaired a deliberately missing indoor atlas from the retained import.
 
-A disposable hosted Windows runner independently exercised community RecompLauncher 0.95.0-beta.1 against the public preview 2 package, including local registration, linting, launching the real Companion process, rendering six pages, and running 217 CPU self-checks. No original game files were sent to that runner. [Hosted Windows run](https://github.com/rages4calm/MickeyABCRecomp/actions/runs/47442434287)
+The direct-launch process test started the raw EXE, Play.cmd and managed CLI from an unrelated folder, matched the original shaded title through all three paths, and confirmed that stopping the managed process closed its native game.
+
+A disposable hosted Windows runner independently exercised community RecompLauncher 0.95.0-beta.1. The actual client recognized the folder/ZIP inputs and eight game settings. All eight settings changed via the client and appeared with their correct types in Companion's preferences, preserving an unrelated key. The client backed up a screenshot and settings, then restored both byte-for-byte after deliberate changes. Companion rejected a synthetic invalid ZIP with the game's required-executable message and kept the game unprepared. The run also rendered all six Companion pages and passed 217 CPU self-checks. No original game files were sent to the runner. [Hosted Windows client test](https://github.com/rages4calm/MickeyABCRecomp/actions/runs/47444779464)
 
 ## Publication
 
