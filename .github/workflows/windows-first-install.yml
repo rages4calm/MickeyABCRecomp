@@ -1,0 +1,76 @@
+name: Windows first install
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Published MickeyABC release tag
+        type: string
+        required: true
+        default: v0.1.0-preview.2
+permissions:
+  contents: read
+jobs:
+  first-install:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fetch the public release and a pinned community client
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG -notmatch '^v[0-9][0-9A-Za-z.-]+$') { throw 'Invalid release tag' }
+          $qa = Join-Path $env:RUNNER_TEMP 'MickeyABC first install'
+          New-Item -ItemType Directory -Path $qa | Out-Null
+          "FIRST_INSTALL_QA=$qa" >> $env:GITHUB_ENV
+          gh release download $env:RELEASE_TAG --pattern '*-Windows-x64.zip' --dir $qa
+          if ($LASTEXITCODE) { throw 'Could not download the game package' }
+          $archives = @(Get-ChildItem $qa -Filter '*.zip')
+          if ($archives.Count -ne 1) { throw 'Expected one Windows player archive' }
+          $zip = $archives[0]
+          $assets = (gh release view $env:RELEASE_TAG --json assets | ConvertFrom-Json).assets
+          $digest = ($assets | Where-Object name -eq $zip.Name).digest
+          if ('sha256:'+(Get-FileHash $zip).Hash.ToLowerInvariant() -ne $digest) { throw 'Player ZIP digest mismatch' }
+          $game = Join-Path $qa 'Player game'
+          & 7z x '-bso0' "-o$game" $zip.FullName
+          if ($LASTEXITCODE) { throw 'Player ZIP extraction failed' }
+          gh release download v0.95.0-beta.1 -R elripalda/RecompLauncher --pattern '*x64-setup.exe' --dir $qa
+          if ($LASTEXITCODE) { throw 'Could not download the community client' }
+          $installer = Get-ChildItem $qa -Filter '*x64-setup.exe'
+          if ((Get-FileHash $installer).Hash -ne '8f992010b74f2e90de9d33169570a39c1f969cd5efe0574f1fc6afb733ae0fea') { throw 'Client digest mismatch' }
+          $client = Join-Path $qa 'client'
+          & 7z x '-bso0' "-o$client" $installer.FullName recomplauncher.exe
+          if ($LASTEXITCODE) { throw 'Client extraction failed' }
+          New-Item -ItemType File -Path (Join-Path $client 'portable') | Out-Null
+      - name: Add the public release and start Companion with the real client
+        shell: pwsh
+        run: |
+          $qa = $env:FIRST_INSTALL_QA
+          python tools/hidden_run.py --output "$qa/isolation" --timeout 150 -- python tests/community_client.py "$qa/client/recomplauncher.exe" "$qa/Player game" "$qa/client.json"
+          $code = $LASTEXITCODE
+          Get-Content "$qa/isolation/process.log"
+          if ($code) { exit $code }
+          Get-Content "$qa/client.json"
+      - name: Exercise an empty toolchain cache using Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:LOCALAPPDATA=Join-Path $env:FIRST_INSTALL_QA 'empty profile'
+          . ./tools/portable_tools.ps1
+          $python=Get-PortableTool 'python'
+          $clang=Get-PortableTool 'llvm'
+          $cmake=Get-PortableTool 'cmake'
+          $ninja=Get-PortableTool 'ninja'
+          $sdl=Get-PortableTool 'sdl2'
+          Run-Step $python @('--version')
+          Run-Step $cmake @('--version')
+          Run-Step $ninja @('--version')
+          $output=Join-Path $env:FIRST_INSTALL_QA 'cpu_selftest.exe'
+          $package=Join-Path $env:FIRST_INSTALL_QA 'Player game'
+          Run-Step $clang @((Join-Path $package 'tools/pcrecomp/runtime/recomp16/cpu_selftest.c'),('-I'+(Join-Path $package 'src/recomp')),'-o',$output)
+          Run-Step $output @()
+          if (!(Test-Path -LiteralPath $sdl)) { throw 'SDL package missing' }

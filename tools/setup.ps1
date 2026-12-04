@@ -1,43 +1,20 @@
 param([string]$Game, [switch]$SkipLauncher)
 $ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 Set-Location -LiteralPath $projectRoot
-$toolSpecs=Get-Content (Join-Path $PSScriptRoot 'toolchains.json') -Raw | ConvertFrom-Json
-$cacheRoot=Join-Path $env:LOCALAPPDATA 'MickeyABCRecomp\Toolchains'
-New-Item -ItemType Directory -Force -Path $cacheRoot | Out-Null
-function Get-PortableTool([string]$name) {
-    $spec=$toolSpecs.$name
-    $digest=if($spec.sha256){$spec.sha256}else{$spec.sha512}
-    $destination=Join-Path $cacheRoot ($name+'-'+$digest.Substring(0,12))
-    $entry=Join-Path $destination $spec.entry
-    if(Test-Path -LiteralPath $entry){return $entry}
-    Write-Host "Downloading verified $name toolchain..."
-    $archive=Join-Path $cacheRoot ([IO.Path]::GetFileName(([Uri]$spec.url).AbsolutePath))
-    if(!(Test-Path -LiteralPath $archive)){Invoke-WebRequest -Uri $spec.url -OutFile $archive -UseBasicParsing}
-    $algorithm=if($spec.sha256){'SHA256'}else{'SHA512'}
-    $actual=(Get-FileHash -LiteralPath $archive -Algorithm $algorithm).Hash.ToLowerInvariant()
-    if($actual -ne $digest){throw "Checksum mismatch for $name. Remove $archive and retry."}
-    New-Item -ItemType Directory -Force -Path $destination | Out-Null
-    if($archive.EndsWith('.zip')){Expand-Archive -LiteralPath $archive -DestinationPath $destination -Force}
-    else{& tar -xzf $archive -C $destination;if($LASTEXITCODE -ne 0){throw "Unable to extract $name"}}
-    if(!(Test-Path -LiteralPath $entry)){throw "Missing $name after extraction"}
-    return $entry
-}
-function Run-Step([string]$program,[string[]]$arguments){
-    & $program @arguments
-    if($LASTEXITCODE -ne 0){throw "$([IO.Path]::GetFileName($program)) failed with exit code $LASTEXITCODE"}
-}
+. (Join-Path $PSScriptRoot 'portable_tools.ps1')
 try {
-    Write-Host '[1/7] Preparing local build tools'
+    Write-Host '[1/7] Checking the original game files'
     $pythonTool=Get-PortableTool 'python'
+    if(!$Game){$Game=Join-Path $projectRoot 'game_data/vga'}
+    Run-Step $pythonTool @('tools/import_game.py',$Game)
+    Write-Host '[2/7] Preparing local build tools'
     $clangTool=Get-PortableTool 'llvm'
     $cmakeTool=Get-PortableTool 'cmake'
     $ninjaTool=Get-PortableTool 'ninja'
     $sdlConfig=Get-PortableTool 'sdl2'
     $env:PATH=([IO.Path]::GetDirectoryName($clangTool))+';'+([IO.Path]::GetDirectoryName($ninjaTool))+';'+$env:PATH
-    Write-Host '[2/7] Checking the original game files'
-    if(!$Game){$Game=Join-Path $projectRoot 'game_data/vga'}
-    Run-Step $pythonTool @('tools/import_game.py',$Game)
     Write-Host '[3/7] Translating the game to native C'
     Run-Step $pythonTool @('tools/lift_mickey.py')
     Write-Host '[4/7] Configuring the native build'
