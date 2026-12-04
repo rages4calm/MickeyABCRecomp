@@ -7,6 +7,10 @@ on:
         type: string
         required: true
         default: v0.1.0-preview.2
+      candidate:
+        description: Build the checked-out source as a release candidate before testing
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -17,6 +21,8 @@ jobs:
       RELEASE_TAG: ${{ inputs.release }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: recursive
       - name: Fetch the public release and a pinned community client
         shell: pwsh
         env:
@@ -55,11 +61,25 @@ jobs:
             if ($runtime.ExitCode) { throw "WebView2 installer exited $($runtime.ExitCode)" }
           }
           New-Item -ItemType File -Path (Join-Path $client 'portable') | Out-Null
+      - name: Build a fresh player package from this commit
+        if: inputs.candidate
+        shell: pwsh
+        run: |
+          $qa = $env:FIRST_INSTALL_QA
+          dotnet publish launcher/Game.Companion.csproj -c Release -r win-x64 --self-contained true -o Companion
+          if ($LASTEXITCODE) { throw 'Companion publish failed' }
+          python tools/package_preview.py "$qa/candidate.zip"
+          if ($LASTEXITCODE) { throw 'Candidate package creation failed' }
+          $candidate = Join-Path $qa 'Candidate game'
+          & 7z x '-bso0' "-o$candidate" "$qa/candidate.zip"
+          if ($LASTEXITCODE) { throw 'Candidate ZIP extraction failed' }
+          "TEST_GAME=$candidate" >> $env:GITHUB_ENV
       - name: Add the public release and start Companion with the real client
         shell: pwsh
         run: |
           $qa = $env:FIRST_INSTALL_QA
-          python tests/community_client.py "$qa/client/recomplauncher.exe" "$qa/Player game" "$qa/client.json"
+          $game = if ($env:TEST_GAME) { $env:TEST_GAME } else { Join-Path $qa 'Player game' }
+          python tests/community_client.py "$qa/client/recomplauncher.exe" "$game" "$qa/client.json"
           $code = $LASTEXITCODE
           if ($code) {
             Get-ChildItem -LiteralPath "$qa/client" -Name
@@ -72,7 +92,8 @@ jobs:
         shell: pwsh
         run: |
           $qa = $env:FIRST_INSTALL_QA
-          python tools/hidden_run.py --output "$qa/isolation" --timeout 45 -- "$qa/Player game/Companion/mickey-abc.Companion.exe" --smoke-test "$qa/pages"
+          $game = if ($env:TEST_GAME) { $env:TEST_GAME } else { Join-Path $qa 'Player game' }
+          python tools/hidden_run.py --output "$qa/isolation" --timeout 45 -- "$game/Companion/mickey-abc.Companion.exe" --smoke-test "$qa/pages"
           if ($LASTEXITCODE) { Get-Content "$qa/isolation/process.log"; exit 1 }
           $report = Get-Content "$qa/pages/smoke-test.json" -Raw | ConvertFrom-Json
           if ($report.gameId -ne 'mickey-abc' -or $report.pageCount -lt 6) { throw 'Missing Companion pages' }

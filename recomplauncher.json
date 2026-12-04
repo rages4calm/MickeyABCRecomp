@@ -1,20 +1,302 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "Mickey's ABC's Companion",
+  "name": "Mickey’s ABC’s: A Day at the Fair",
   "repo": "rages4calm/MickeyABCRecomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Original shaded DOS edition containing MICKPVGA.EXE and SB15.DRV (game folder or ZIP)",
+      "formats": [
+        {
+          "type": "folder"
+        },
+        {
+          "type": "file",
+          "extensions": [
+            "zip"
+          ]
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "Companion/mickey-abc.Companion.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--source={input:game}"
+    ],
+    "env": {
+      "MICKEY_COMPANION_DATA": "{data}/companion"
+    },
+    "label": "Verify the original files and build the native game",
+    "keeps_copy": true,
+    "done": [
+      "{install}/.local/native-build.id",
+      "{install}/Game/MickeyABC.exe",
+      "{install}/generated/image.bin",
+      "{install}/generated/indoor-rooms.bin"
+    ]
+  },
   "start": {
     "program": [
       "Companion/mickey-abc.Companion.exe"
+    ],
+    "args": [
+      "--no-launcher"
     ],
     "env": {
       "MICKEY_COMPANION_DATA": "{data}/companion"
     }
   },
+  "config": [
+    {
+      "id": "main",
+      "format": "json",
+      "file": [
+        {
+          "path": "{data}/companion/mickey-abc/vga-1992-en/original/unseeded/settings.json"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "display.widescreen",
+      "label": "Picture",
+      "group": "Display",
+      "help": "Shows the current floor indoors and additional scenery outdoors.",
+      "defaults": {
+        "display.widescreen": "true"
+      },
+      "choices": [
+        {
+          "label": "Expanded 16:9",
+          "set": {
+            "display.widescreen": "true"
+          }
+        },
+        {
+          "label": "Original 4:3",
+          "set": {
+            "display.widescreen": "false"
+          }
+        }
+      ]
+    },
+    {
+      "id": "display.window",
+      "label": "Window size",
+      "group": "Display",
+      "help": "Size of the window when playing outside fullscreen.",
+      "defaults": {
+        "display.window": "\"1280x720\""
+      },
+      "choices": [
+        {
+          "label": "960 × 720",
+          "set": {
+            "display.window": "\"960x720\""
+          }
+        },
+        {
+          "label": "1280 × 720",
+          "set": {
+            "display.window": "\"1280x720\""
+          }
+        },
+        {
+          "label": "1920 × 1080",
+          "set": {
+            "display.window": "\"1920x1080\""
+          }
+        }
+      ]
+    },
+    {
+      "id": "display.fullscreen",
+      "label": "Fullscreen",
+      "group": "Display",
+      "help": "F11 switches fullscreen during play.",
+      "defaults": {
+        "display.fullscreen": "false"
+      },
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "display.fullscreen": "false"
+          }
+        },
+        {
+          "label": "Fullscreen",
+          "set": {
+            "display.fullscreen": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "display.integer",
+      "label": "Pixel scaling",
+      "group": "Display",
+      "help": "Square pixels scale by whole multiples.",
+      "defaults": {
+        "display.integer": "false"
+      },
+      "choices": [
+        {
+          "label": "Original proportions",
+          "set": {
+            "display.integer": "false"
+          }
+        },
+        {
+          "label": "Integer square pixels",
+          "set": {
+            "display.integer": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "game.fast_transitions",
+      "label": "Scrolling",
+      "group": "Game",
+      "help": "Shortens camera movement while keeping voice and music rates intact.",
+      "defaults": {
+        "game.fast_transitions": "true"
+      },
+      "choices": [
+        {
+          "label": "Faster",
+          "set": {
+            "game.fast_transitions": "true"
+          }
+        },
+        {
+          "label": "Original timing",
+          "set": {
+            "game.fast_transitions": "false"
+          }
+        }
+      ]
+    },
+    {
+      "id": "game.speed",
+      "label": "Game speed",
+      "group": "Game",
+      "help": "Changes animation and music timing.",
+      "defaults": {
+        "game.speed": "\"1\""
+      },
+      "choices": [
+        {
+          "label": "Original (1×)",
+          "set": {
+            "game.speed": "\"1\""
+          }
+        },
+        {
+          "label": "1.5×",
+          "set": {
+            "game.speed": "\"1.5\""
+          }
+        },
+        {
+          "label": "2×",
+          "set": {
+            "game.speed": "\"2\""
+          }
+        }
+      ]
+    },
+    {
+      "id": "audio.music_volume",
+      "label": "Music volume",
+      "group": "Audio",
+      "help": "Sets the music level independently of the voices.",
+      "defaults": {
+        "audio.music_volume": "\"100\""
+      },
+      "choices": [
+        {
+          "label": "0%",
+          "set": {
+            "audio.music_volume": "\"0\""
+          }
+        },
+        {
+          "label": "25%",
+          "set": {
+            "audio.music_volume": "\"25\""
+          }
+        },
+        {
+          "label": "50%",
+          "set": {
+            "audio.music_volume": "\"50\""
+          }
+        },
+        {
+          "label": "75%",
+          "set": {
+            "audio.music_volume": "\"75\""
+          }
+        },
+        {
+          "label": "100%",
+          "set": {
+            "audio.music_volume": "\"100\""
+          }
+        }
+      ]
+    },
+    {
+      "id": "audio.mute",
+      "label": "Sound",
+      "group": "Audio",
+      "help": "Controls both the voices and the music.",
+      "defaults": {
+        "audio.mute": "false"
+      },
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "audio.mute": "false"
+          }
+        },
+        {
+          "label": "Muted",
+          "set": {
+            "audio.mute": "true"
+          }
+        }
+      ]
+    }
+  ],
   "saves": [
-    "{install}/game_data/vga",
-    "{install}/generated/image.bin",
-    "{install}/work/screenshots",
-    "{data}/companion"
-  ]
+    "{data}/companion/mickey-abc/vga-1992-en/original/unseeded/settings.json",
+    "{install}/work/screenshots"
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{data}/original-vga"
+      }
+    ],
+    "screenshots": [
+      {
+        "path": "{install}/work/screenshots"
+      }
+    ]
+  },
+  "system": {
+    "windows": {
+      "version": "10"
+    }
+  }
 }

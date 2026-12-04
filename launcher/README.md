@@ -4,7 +4,10 @@
 
 1. Download the **Windows-x64 ZIP** from the [game releases](https://github.com/rages4calm/MickeyABCRecomp/releases) and extract it to a writable folder.
 2. In the community RecompLauncher, open **Settings → Developers** and enable **Developer tools**. Select **Add a build** and choose the extracted folder containing `recomplauncher.json`.
-3. Open Mickey’s ABC’s in your Library and press **Play**. Companion opens. Choose your original game folder or ZIP, press **Apply**, run **Setup**, then press **Play** in Companion.
+3. Open Mickey’s ABC’s in your Library. In **Easy Setup**, select the original game folder or ZIP containing `MICKPVGA.EXE` and `SB15.DRV`, then run **Set Up**. The game verifies 102 files, builds the native executable and retains the verified originals locally for updates.
+4. Press **Play** to start the game directly. The game page offers the same picture, fullscreen, scaling, scrolling, speed, music and mute settings as Companion. For the standalone Companion interface, use **Play.cmd**.
+
+The community client backs up settings and screenshots. The verified game files and compiled build stay in the game installation. When an update needs a different build, Easy Setup can reuse the retained originals.
 
 RecompLauncher treats a folder added this way as a local build. To change versions, add the newly extracted release folder. [Community launcher guide](https://recomplauncher.com/sdk)
 

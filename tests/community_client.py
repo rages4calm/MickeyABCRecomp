@@ -15,6 +15,74 @@ import socket
 import subprocess
 import time
 import urllib.request
+import zipfile
+
+
+def check_easy_setup(game, game_id, command, call, manifest):
+    def invoke(name, **args):
+        return command(name, id=game_id, **args)
+
+    setup = invoke('game_setup')
+    if setup['inputs_error'] or setup['status']['ready'] or not setup['rebuilds']:
+        raise RuntimeError(f'Unexpected fresh Easy Setup state: {setup}')
+    if setup['kind'] != 'iso_or_folder' or 'zip' not in setup['copy_extensions']:
+        raise RuntimeError(f'Wrong file picker formats: {setup}')
+    settings = manifest['settings']
+    if {item['id'] for item in settings} != {item['id'] for item in setup['settings']}:
+        raise RuntimeError('Game-page controls do not match the release manifest.')
+    prefs = game / 'recompdata/companion/mickey-abc/vga-1992-en/original/unseeded/settings.json'
+    prefs.parent.mkdir(parents=True, exist_ok=True)
+    prefs.write_text(json.dumps({'qa.unrelated': 'keep'}))
+    expected = {'qa.unrelated': 'keep'}
+    for item in settings:
+        choice = len(item['choices'])-1
+        invoke('set_game_setting', setting=item['id'], choice=choice)
+        for key, value in item['choices'][choice]['set'].items():
+            expected[key] = json.loads(value)
+    if json.loads(prefs.read_text(encoding='utf-8-sig')) != expected:
+        raise RuntimeError('Game-page settings did not preserve Companion JSON values and types.')
+
+    shots = game / 'work/screenshots'
+    shots.mkdir(parents=True, exist_ok=True)
+    shot = shots / 'installer-test.txt'
+    shot.write_text('authored screenshot-directory backup fixture')
+    spots = {Path(s['path']).resolve() for s in invoke('saves_info')['spots']}
+    if spots != {prefs.resolve(), shots.resolve()}:
+        raise RuntimeError(f'Unexpected backup paths: {spots}')
+    backed_up = invoke('saves_backup')
+    if not backed_up or backed_up['files'] != 2:
+        raise RuntimeError(f'Expected two player files in backup: {backed_up}')
+    before = prefs.read_bytes()
+    prefs.write_text('{"qa.modified":true}')
+    shot.write_text('changed')
+    restored = invoke('saves_restore', name=backed_up['name'])
+    if not restored or prefs.read_bytes() != before or shot.read_text() != 'authored screenshot-directory backup fixture':
+        raise RuntimeError('Local RecompLauncher restore did not restore both player files.')
+
+    wrong = game.parent / 'wrong edition with spaces.zip'
+    with zipfile.ZipFile(wrong, 'w') as archive:
+        archive.writestr('README.txt', 'Authored invalid input for first-install validation.')
+    seq = call('recent_events')['last']
+    invoke('setup_copy', path=str(wrong))
+    deadline = time.monotonic()+100
+    while time.monotonic()<deadline:
+        events = call('recent_events', {'since': seq})
+        seq = events['last']
+        for event in events['events']:
+            if event['name'] != 'setup':
+                continue
+            progress = json.loads(event['payload'])
+            if progress.get('id') != game_id:
+                continue
+            if progress.get('step') == 'done':
+                raise RuntimeError('Client accepted the invalid game ZIP.')
+            if progress.get('step') == 'error':
+                if invoke('game_setup')['status']['ready'] or (game/'.local/native-build.id').exists():
+                    raise RuntimeError('An unsuccessful setup left the game playable.')
+                return dict(settings=len(settings), backedUp=2, restored=restored,
+                            prepareRejected=progress['text'], launchWithoutOriginal=False)
+        time.sleep(0.5)
+    raise RuntimeError('Client did not report the result of preparation.')
 
 
 def process_image(pid):
@@ -89,6 +157,10 @@ def verify(client, game):
         report = command('dev_check', id=game_id)
         if report['source'] != 'folder' or report['error'] or any(i['level']=='err' for i in report['items']):
             raise RuntimeError(report)
+        manifest = json.loads((game/'recomplauncher.json').read_text(encoding='utf-8-sig'))
+        if 'prepare' in manifest:
+            return dict(client=state['version'], manifest=report['source'], gameId=game_id,
+                        easySetup=check_easy_setup(game, game_id, command, call, manifest))
         command('play', id=game_id)
         for _ in range(30):
             running = next((row for row in call('launcher_status')['running'] if row['id']==game_id), None)
