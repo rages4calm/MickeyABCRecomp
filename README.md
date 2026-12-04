@@ -38,6 +38,7 @@ Gameplay uses the keyboard. Mouse input operates the native settings menu. Contr
 | Key | Action |
 |---|---|
 | Letters | Original alphabet activities |
+| F2 | Repeat the last letter when Mickey is ready |
 | F10 | Settings menu |
 | F11 | Toggle fullscreen |
 | Tab | Toggle 1x / 2x game speed |
@@ -46,6 +47,10 @@ Gameplay uses the keyboard. Mouse input operates the native settings menu. Contr
 | Ctrl+T | Toggle faster scrolling transitions |
 | Pause | Pause / resume |
 | F12 | Timestamped screenshot in `work/screenshots` |
+
+**Practicing a word.** Press **F2** while a letter is playing or after it finishes. Mickey takes that letter again at his next prompt in the current area. Multiple presses during one animation request one repeat. The F10 menu shows which letter F2 will repeat.
+
+**Hearing Mickey over the music.** In Companion, choose **Audio → Music volume** and press **Apply** to save your preferred mix. During play, open F10, highlight **Music volume**, and use Left or Right. Five levels run from off to the original 100%. Digitized voices and sound effects keep their original level.
 
 **Expanded widescreen** shows additional original scenery at 16:9. Indoor views show only the current floor, cropping the 16-pixel neighboring-floor strip and narrowing the added sides proportionally. All original 320 columns and character proportions are preserved. Side artwork comes from the imported game's resident tiles and bitmap draws. Titles and case selection remain 4:3. Turn it off for the original viewport. F10 cycles picture modes during play. Optional integer scaling uses square pixels.
 

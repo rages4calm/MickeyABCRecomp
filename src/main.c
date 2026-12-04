@@ -25,9 +25,12 @@ static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
 static Uint32 started,duration;
-static int headless,offline_audio,status,width=320,height=200;
+static int headless,status,width=320,height=200;
 static _Atomic int muted,paused;
+static _Atomic int music_volume=100;
 static int integer_scale,menu_open,menu_selected,hidden;
+static char last_letter;
+static int repeat_requested;
 static int start_fullscreen,widescreen;
 static int fast_transitions=1;
 static int window_w=1280,window_h=720;
@@ -75,8 +78,9 @@ static void clock_yield(CPU *c){
     }
     if(should_yield){yield_count++;Uint64 t=SDL_GetPerformanceCounter();host_wait_ms(1);yield_ms+=(SDL_GetPerformanceCounter()-t)*1000.0/performance_hz;}
 }
-static void audio(void *ud,Uint8 *stream,int len);
-static uint64_t headless_audio_frames;
+static void mix_audio(Sint16 *out,unsigned frames);
+static SDL_AudioDeviceID audio_device;
+static unsigned long long audio_frames,audio_queue_resets;
 static FILE *audio_record;
 static uint32_t audio_bytes;
 static uint32_t *profile_hits;
@@ -93,6 +97,10 @@ void native_asset_end(CPU *c){
     uint32_t address=seg_off(c->dx,c->ax);if(!address||address+4>=MEM_SIZE)return;
     uint32_t size=mem_read32(c,c->dx,c->ax);if(size<6||size>MEM_SIZE-address)return;
     wide_asset(c,asset_name,address,size);
+    if(!wide_scene_active()){
+        last_letter=0;
+        repeat_requested=0;
+    }
     if(asset_dump){
         fprintf(stderr,"ASSET %s pointer=%04X:%04X linear=%05X\n",asset_name,c->dx,c->ax,address);
         char path[1024];snprintf(path,sizeof path,"%s/%03u-%s.bin",asset_dump,asset_serial++,asset_name);
@@ -124,14 +132,27 @@ void native_transition_frame(CPU *c){
     transition_scrolling=transition_frame((int16_t)mem_read16(c,0x2580,0x521a),
         (int16_t)mem_read16(c,0x2580,0x528e),wide_scene_active());
 }
+enum { MENU_RESUME,MENU_SPEED,MENU_SCROLL,MENU_PICTURE,MENU_MUSIC,MENU_SOUND,
+       MENU_FULLSCREEN,MENU_QUIT,MENU_COUNT };
+
+static void change_music(int direction){
+    int level=music_volume;
+    if(direction<0)level=level>=25?level-25:0;
+    else if(direction>0)level=level<=75?level+25:100;
+    else level=level?level-25:100;
+    music_volume=level;
+}
+
 static void menu_action(int row){
     switch(row){
-        case 0:menu_open=paused=0;break;
-        case 1:game_speed=game_speed==1.0?2.0:1.0;break;
-        case 2:if(widescreen){widescreen=0;integer_scale=1;}else if(integer_scale)integer_scale=0;else widescreen=1;break;
-        case 3:muted=!muted;break;
-        case 4:if(window)SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);break;
-        case 5:cpu_state.halted=1;break;
+        case MENU_RESUME:menu_open=paused=0;break;
+        case MENU_SPEED:game_speed=game_speed==1.0?2.0:1.0;break;
+        case MENU_SCROLL:fast_transitions=!fast_transitions;break;
+        case MENU_PICTURE:if(widescreen){widescreen=0;integer_scale=1;}else if(integer_scale)integer_scale=0;else widescreen=1;break;
+        case MENU_MUSIC:change_music(0);break;
+        case MENU_SOUND:muted=!muted;break;
+        case MENU_FULLSCREEN:if(window)SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);break;
+        case MENU_QUIT:cpu_state.halted=1;break;
     }
 }
 
@@ -188,8 +209,14 @@ static void frame(int save)
         SDL_RenderCopy(renderer,texture,NULL,&dst);
         if(menu_open){
             char speed_label[48];snprintf(speed_label,sizeof speed_label,"Game speed: %.2gx",game_speed);
-            const char *items[]={"Resume",speed_label,widescreen?"Picture: expanded 16:9":(integer_scale?"Picture: integer pixels":"Picture: original 4:3"),muted?"Sound: muted":"Sound: on",(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
-            menu_draw(renderer,w,h,items,6,menu_selected);
+            char music_label[40];
+            snprintf(music_label,sizeof music_label,"Music volume: %d%%",music_volume);
+            const char *items[MENU_COUNT]={"Resume",speed_label,
+                fast_transitions?"Scrolling: faster":"Scrolling: original",
+                widescreen?"Picture: expanded 16:9":(integer_scale?"Picture: integer pixels":"Picture: original 4:3"),
+                music_label,muted?"Sound: muted":"Sound: on",
+                (SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
+            menu_draw(renderer,w,h,items,MENU_COUNT,menu_selected,last_letter);
         }
         if(save){SDL_Surface *s=SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_ABGR8888);if(s){if(SDL_RenderReadPixels(renderer,NULL,SDL_PIXELFORMAT_ABGR8888,s->pixels,s->pitch)==0)SDL_SaveBMP(s,shot);SDL_FreeSurface(s);}}
         SDL_RenderPresent(renderer);
@@ -211,7 +238,22 @@ static void activity_event(const char *event,char letter){
 void native_key_consumed(uint16_t key){
     if(activity_count>activity_done&&(key&255)==(unsigned char)active_letter)activity_event("ack",active_letter);
 }
+// Return value of the original alphabet input routine. Title and case
+// selection keys never pass this point.
+void native_activity_key(uint16_t key){
+    if(key>='A'&&key<='Z')key+='a'-'A';
+    if(key<'a'||key>'z')return;
+    last_letter=(char)key;
+    if(trace_input)fprintf(stderr,"Alphabet accepted: %c\n",last_letter);
+}
+
 void native_activity_observe(CPU *c){
+    if(c->ip==0x2c8a&&repeat_requested){
+        if(last_letter&&!keyboard_available(&dos.keyboard)){
+            keyboard_push(&dos.keyboard,scan(SDL_SCANCODE_A+last_letter-'a'),last_letter);
+        }
+        repeat_requested=0;
+    }
     if(!*activities&&!activity_count)return;
     if(c->cs==0x026a&&c->ip==0x2bfa)wait_serial++;
     // Verified VGA alphabet input loop, immediately before it calls the
@@ -243,19 +285,71 @@ static uint8_t scan(SDL_Scancode s)
 static void pump(void)
 {
     Uint32 now=SDL_GetTicks();
-    if(offline_audio){
-        static Sint16 scratch[4096];uint64_t target=(uint64_t)(now-started)*44100/1000;
-        unsigned frames=(unsigned)(target-headless_audio_frames);headless_audio_frames=target;
-        while(frames){unsigned n=frames>4096?4096:frames;audio(NULL,(Uint8*)scratch,n*2);frames-=n;}
+    // The original DMA driver refills single-cycle buffers from its guest IRQ.
+    // Advance it on the guest thread, independent of host device buffer size.
+    static Uint32 previous_audio_ms;
+    static unsigned fractional_audio,device_started;
+    static int previously_silent;
+    Uint32 elapsed_audio=now-started;
+    if(elapsed_audio!=previous_audio_ms){
+        Uint32 delta=elapsed_audio-previous_audio_ms;
+        previous_audio_ms=elapsed_audio;
+        // After suspend, stale guest audio cannot describe the sleeping interval.
+        if(delta>1000)delta=100;
+        unsigned scaled=delta*44100u+fractional_audio;
+        unsigned frames=scaled/1000;
+        fractional_audio=scaled%1000;
+        int silent=paused||muted;
+        if(audio_device&&(silent!=previously_silent||SDL_GetQueuedAudioSize(audio_device)>44100u/4*2)){
+            SDL_PauseAudioDevice(audio_device,1);
+            SDL_ClearQueuedAudio(audio_device);
+            device_started=0;
+            if(silent==previously_silent)audio_queue_resets++;
+        }
+        previously_silent=silent;
+        while(frames){
+            Sint16 scratch[1024];
+            unsigned count=frames>1024?1024:frames;
+            mix_audio(scratch,count);
+            if(audio_device&&!silent&&SDL_QueueAudio(audio_device,scratch,count*sizeof(*scratch))<0){
+                fprintf(stderr,"Audio output: %s\n",SDL_GetError());
+                SDL_CloseAudioDevice(audio_device);audio_device=0;
+            }
+            audio_frames+=count;
+            frames-=count;
+        }
+        // Prime two host periods before pressing Play or resuming after silence.
+        if(audio_device&&!silent&&!device_started&&SDL_GetQueuedAudioSize(audio_device)>=2*512*sizeof(Sint16)){
+            SDL_PauseAudioDevice(audio_device,0);
+            device_started=1;
+        }
     }
     if(duration&&now-started>=duration){cpu_state.halted=1;return;}
     SDL_Event e;
     while(SDL_PollEvent(&e)){
         if(e.type==SDL_QUIT)cpu_state.halted=1;
         if(e.type==SDL_KEYDOWN){
+            if(e.key.repeat && !(menu_open&&(e.key.keysym.sym==SDLK_UP||e.key.keysym.sym==SDLK_DOWN)))continue;
             if(e.key.keysym.sym==SDLK_F10){menu_open=!menu_open;paused=menu_open;menu_selected=0;continue;}
+            if(e.key.keysym.sym==SDLK_F2){
+                if(last_letter&&wide_scene_active()&&(!paused||menu_open)){
+                    repeat_requested=1;
+                    if(menu_open)menu_open=paused=0;
+                }
+                continue;
+            }
             if(menu_open){
-                switch(e.key.keysym.sym){case SDLK_ESCAPE:menu_open=paused=0;break;case SDLK_UP:menu_selected=(menu_selected+5)%6;break;case SDLK_DOWN:menu_selected=(menu_selected+1)%6;break;case SDLK_RETURN:menu_action(menu_selected);break;case SDLK_F12:capture_manual();break;default:break;}
+                switch(e.key.keysym.sym){
+                    case SDLK_ESCAPE:menu_open=paused=0;break;
+                    case SDLK_UP:menu_selected=(menu_selected+MENU_COUNT-1)%MENU_COUNT;break;
+                    case SDLK_DOWN:menu_selected=(menu_selected+1)%MENU_COUNT;break;
+                    case SDLK_LEFT:case SDLK_RIGHT:
+                        if(menu_selected==MENU_MUSIC)change_music(e.key.keysym.sym==SDLK_LEFT?-1:1);
+                        break;
+                    case SDLK_RETURN:menu_action(menu_selected);break;
+                    case SDLK_F12:capture_manual();break;
+                    default:break;
+                }
                 continue;
             }
             if(e.key.keysym.sym==SDLK_PAUSE){paused=!paused;continue;}
@@ -266,12 +360,14 @@ static void pump(void)
             if(e.key.keysym.sym==SDLK_F11){SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);continue;}
             if(e.key.keysym.sym==SDLK_F12){capture_manual();continue;}
             uint8_t ascii=0;SDL_Keycode k=e.key.keysym.sym;
+            if(paused)continue;
+            if(k>=SDLK_a&&k<=SDLK_z)repeat_requested=0;
             if(k>=32&&k<127)ascii=k;
             if(k==SDLK_RETURN)ascii=13;if(k==SDLK_ESCAPE)ascii=27;if(k==SDLK_BACKSPACE)ascii=8;
             keyboard_push(&dos.keyboard,scan(e.key.keysym.scancode),ascii);
         }
-        if(menu_open&&e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT){int w,h;SDL_GetWindowSize(window,&w,&h);int row=menu_hit(w,h,e.button.x,e.button.y,6);if(row>=0){menu_selected=row;menu_action(row);}}
-        if(menu_open&&e.type==SDL_MOUSEMOTION){int w,h;SDL_GetWindowSize(window,&w,&h);int row=menu_hit(w,h,e.motion.x,e.motion.y,6);if(row>=0)menu_selected=row;}
+        if(menu_open&&e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT){int w,h;SDL_GetWindowSize(window,&w,&h);int row=menu_hit(w,h,e.button.x,e.button.y,MENU_COUNT);if(row>=0){menu_selected=row;menu_action(row);}}
+        if(menu_open&&e.type==SDL_MOUSEMOTION){int w,h;SDL_GetWindowSize(window,&w,&h);int row=menu_hit(w,h,e.motion.x,e.motion.y,MENU_COUNT);if(row>=0)menu_selected=row;}
     }
     if(*keys&&now>=next_key){
         char ch=*keys++;next_key=now+600;
@@ -309,12 +405,16 @@ void native_io_delay(CPU *c){
 }
 void native_halt(CPU *c){(void)c;pump();host_wait_ms(1);}
 void recomp_tick_now(void){pump();}
-static void audio(void *ud,Uint8 *stream,int len){
-    if(paused){memset(stream,0,len);if(audio_record){fwrite(stream,1,len,audio_record);audio_bytes+=len;}return;}
-    (void)ud;static double phase;Sint16 *out=(Sint16*)stream;
-    for(int i=0;i<len/2;i++){unsigned hz=muted?0:g_speaker_hz;out[i]=hz?(phase<.5?1600:-1600):0;phase+=hz/44100.;if(phase>=1)phase-=(unsigned)phase;}
-    opl_mix(out,len/2,44100);sb_mix(out,len/2,44100);if(muted)memset(stream,0,len);
-    if(audio_record){fwrite(stream,1,len,audio_record);audio_bytes+=len;}
+static void mix_audio(Sint16 *out,unsigned frames){
+    static double phase;
+    size_t size=frames*sizeof(*out);
+    if(!paused){
+        for(unsigned i=0;i<frames;i++){unsigned hz=g_speaker_hz;out[i]=hz?(phase<.5?1600:-1600):0;phase+=hz/44100.;if(phase>=1)phase-=(unsigned)phase;}
+        opl_mix(out,frames,44100,music_volume);
+        sb_mix(out,frames,44100);
+    }
+    if(paused||muted)memset(out,0,size);
+    if(audio_record){fwrite(out,1,size,audio_record);audio_bytes+=(uint32_t)size;}
 }
 static void miss(CPU *c){
     fprintf(stderr,"STATIC MISS %04X:%04X linear=%05X blocks=%llu\n",c->cs,c->ip,(unsigned)seg_off(c->cs,c->ip),blocks);
@@ -356,6 +456,15 @@ int main(int argc,char **argv)
         else if(!strcmp(argv[i],"--menu"))menu_open=paused=1;
         else if(!strcmp(argv[i],"--window")&&i+1<argc){if(sscanf(argv[++i],"%dx%d",&window_w,&window_h)!=2||window_w<640||window_h<400)return 1;}
         else if(!strcmp(argv[i],"--mute"))muted=1;
+        else if(!strcmp(argv[i],"--music-volume")&&i+1<argc){
+            char *end;
+            const char *value=argv[++i];
+            long level=strtol(value,&end,10);
+            if(end==value||*end||level<0||level>100||level%25){
+                fprintf(stderr,"Music volume must be 0, 25, 50, 75 or 100\n");return 1;
+            }
+            music_volume=(int)level;
+        }
         else if(!strcmp(argv[i],"--integer"))integer_scale=1;
         else if(!strcmp(argv[i],"--speed")&&i+1<argc){game_speed=atof(argv[++i]);if(game_speed<0.5||game_speed>4){fprintf(stderr,"Speed must be between 0.5 and 4\n");return 1;}}
         else if(!strcmp(argv[i],"--record-audio")&&i+1<argc)audio_path=argv[++i];
@@ -366,8 +475,6 @@ int main(int argc,char **argv)
         else if(!strcmp(argv[i],"--data")&&i+1<argc)data=argv[++i];
         else {fprintf(stderr,"Usage: MickeyABC [--data DIR] [--headless --seconds N] [--keys TEXT] [--screenshot FILE.bmp]\n");return 1;}
     }
-    const char *audio_driver=getenv("SDL_AUDIODRIVER");
-    offline_audio=headless||(audio_driver&&!strcmp(audio_driver,"dummy"));
     asset_dump=getenv("MICKEY_ASSET_DUMP");blit_trace=getenv("MICKEY_BLIT_TRACE")!=NULL;
     clock_trace=getenv("MICKEY_CLOCKTRACE")!=NULL;wide_trace=getenv("MICKEY_WIDE_TRACE")!=NULL;
     if(*activities&&!*keys)keys=" u";
@@ -401,8 +508,9 @@ int main(int argc,char **argv)
         SDL_SetWindowMinimumSize(window,640,400);
         renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_ACCELERATED);
         if(!renderer)renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
-        if(!offline_audio){SDL_AudioSpec spec={0};spec.freq=44100;spec.format=AUDIO_S16SYS;spec.channels=1;spec.samples=512;spec.callback=audio;
-        SDL_AudioDeviceID dev=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);if(dev)SDL_PauseAudioDevice(dev,0);}
+        SDL_AudioSpec spec={0};spec.freq=44100;spec.format=AUDIO_S16SYS;spec.channels=1;spec.samples=512;
+        audio_device=SDL_OpenAudioDevice(NULL,0,&spec,NULL,0);
+        if(!audio_device)fprintf(stderr,"Audio device unavailable: %s\n",SDL_GetError());
     }
     started=SDL_GetTicks();performance_origin=SDL_GetPerformanceCounter();performance_hz=SDL_GetPerformanceFrequency();
     next_key=started+1500;next_frame=started;bios_time=started+55;pit_clock_reset(&pit_clock,started,dos.timer.tick_rate_hz*game_speed);
@@ -451,6 +559,8 @@ int main(int argc,char **argv)
     fprintf(stderr,"HOST frames=%llu frame_ms=%.1f bitmap_calls=%llu bitmap_ms=%.1f clock_yield_ms=%.1f yields=%llu\n",frame_count,frame_ms,wide_calls,wide_ms,yield_ms,yield_count);
     fprintf(stderr,"HOST waiter=%s expanded_frames=%llu gameplay_fallback_frames=%llu\n",host_wait_precise()?"high-resolution":"SDL fallback",expanded_frames,wide_fallback_frames);
     fprintf(stderr,"TRANSITION threshold_reads=%llu original_total=%llu applied_total=%llu\n",transition_waits,transition_original_ticks,transition_applied_ticks);
+    fprintf(stderr,"AUDIO frames=%llu device=%s queue_resets=%llu\n",audio_frames,audio_device?SDL_GetCurrentAudioDriver():"none",audio_queue_resets);
+    if(audio_device)SDL_CloseAudioDevice(audio_device);
     host_wait_close();SDL_Quit();
     if(audio_record){
         uint32_t h[]={0x46464952,audio_bytes+36,0x45564157,0x20746d66,16,0x00010001,44100,88200,0x00100002,0x61746164,audio_bytes};

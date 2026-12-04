@@ -220,6 +220,7 @@ def main():
             if seg==0x1a0d and off in (0x35a,0x361):body='native_asset_begin(cpu);\n'+body
             if seg==0x1a0d and off in (0x528,0x54b,0x568,0x7aa,0x7cd,0x7ea):body='native_bitmap_observe(cpu);\n'+body
             if seg==0x026a and off in (0x2bfa,0x2c8a):body='native_activity_observe(cpu); if(cpu->halted)return 1;\n'+body
+            if seg==0x026a and off==0x2c8f:body='native_activity_key(cpu->ax);\n'+body
             if seg==0x026a and off==0x2886:body='native_transition_frame(cpu);\n'+body
             if seg==0x026a and off==0x289c:body+='\nnative_transition_wait(cpu);'
             if flow and seg==0x1a0d and flow.address==0x386 and flow.mnemonic=='retf':tail='native_asset_end(cpu); '+tail

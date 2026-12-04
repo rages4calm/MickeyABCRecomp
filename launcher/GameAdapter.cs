@@ -26,6 +26,9 @@ public sealed class GameAdapter : JsonGameAdapterBase
             new("game.fast_transitions", "Game", "Faster scrolling transitions", OptionKind.Boolean, OptionValue.From(true), "Shortens frame waits while the camera moves, without changing music or voice rates. Ctrl+T toggles this during play."),
             new("game.speed", "Game", "Game speed", OptionKind.Choice, OptionValue.From("1"), "Speeds animation and music timing; voices retain their sample rate. Tab switches between 1x and 2x.",
                 Choices: new[]{new ChoiceItem("1","1x"),new ChoiceItem("1.5","1.5x"),new ChoiceItem("2","2x")}),
+            new("audio.music_volume", "Audio", "Music volume", OptionKind.Choice, OptionValue.From("100"),
+                "Lower the FM music to hear Mickey more clearly. The original digitized voices and sounds keep their volume.",
+                Choices: new[]{new ChoiceItem("100","100% (original)"),new ChoiceItem("75","75%"),new ChoiceItem("50","50%"),new ChoiceItem("25","25%"),new ChoiceItem("0","Off")}),
             new("audio.mute", "Audio", "Mute sound", OptionKind.Boolean, OptionValue.From(false), "Original FM music and digitized sound. Ctrl+M toggles mute during play.")
         }, HasSetup:true, Branding:new LauncherTheme("#11152B","#1E2444","#F2CF59","#F5F4EF","#BFC7DE"));
 
@@ -54,7 +57,7 @@ public sealed class GameAdapter : JsonGameAdapterBase
             }
         } catch(IOException) { return new(false,"Game files could not be verified. Run Setup."); }
           catch(JsonException) { return new(false,"Asset manifest is damaged. Download the project source again."); }
-        return new(true,"Ready to explore. F10 opens settings; press a letter to play.");
+        return new(true,"Ready to explore. Press a letter to play, F2 to repeat it, or F10 for settings.");
     }
     public override LaunchPlan BuildLaunchPlan(ProfileDescriptor profile,IReadOnlyDictionary<string,JsonElement> values,bool resume)
     {
@@ -64,6 +67,7 @@ public sealed class GameAdapter : JsonGameAdapterBase
         if(bool.Parse(Value(values,"display.widescreen")))args.Add("--widescreen");
         if(!bool.Parse(Value(values,"game.fast_transitions")))args.Add("--slow-transitions");
         if(bool.Parse(Value(values,"audio.mute")))args.Add("--mute");
+        args.Add("--music-volume");args.Add(Value(values,"audio.music_volume"));
         return new(Engine,InstallRoot,args);
     }
     public override async Task SetupAsync(ProfileDescriptor profile,IProgress<OperationProgress>? progress,CancellationToken token)

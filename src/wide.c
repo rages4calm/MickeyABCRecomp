@@ -12,8 +12,10 @@ typedef struct {uint32_t address,begin,end,generation;} Background;
 static unsigned asset_generation;
 static Background backgrounds[64];
 static unsigned background_count;
-static struct {uint32_t address,begin,end;int left;} hud_shapes[8];
-static unsigned hud_count;
+#define CAP_WIDTH 8
+#define SIGN_HEIGHT 42
+typedef struct {uint8_t pixel[SIGN_HEIGHT][CAP_WIDTH];int loaded;} SignCap;
+static SignCap sign_caps[2];
 static int scene_active;
 static int indoors;
 int wide_width(void){return indoors?WIDE_INDOOR_WIDTH:WIDE_WIDTH;}
@@ -21,8 +23,6 @@ int wide_height(void){return indoors?WIDE_INDOOR_HEIGHT:HEIGHT;}
 typedef struct {
     uint16_t base;int used,bounds,last_x,pass_left,pass_right,left,right,rebuild_sides,camera_x,camera_y;
     struct {uint32_t address,generation;int x,y,h,w,camera,camera_y,used;} placed[16];
-    uint8_t hud_mask[320*42],hud_probe[8*42];
-    int hud_x,hud_y,hud_w,hud_h,hud_valid;
     uint8_t pixels[CANVAS*HEIGHT],valid[CANVAS*HEIGHT];
 } WidePage;
 static WidePage pages[PAGES];
@@ -40,19 +40,27 @@ void wide_asset(CPU *c,const char *name,uint32_t a,uint32_t size){
     for(unsigned n=0;n<background_count;){
         if(backgrounds[n].begin<a+size&&backgrounds[n].end>a)backgrounds[n]=backgrounds[--background_count];else n++;
     }
-    for(unsigned n=0;n<hud_count;){
-        if(hud_shapes[n].begin<a+size&&hud_shapes[n].end>a)hud_shapes[n]=hud_shapes[--hud_count];else n++;
-    }
     if(!strncmp(name,"UPPER",5)||!strncmp(name,"LOWER",5)){
+        memset(sign_caps,0,sizeof sign_caps);
         unsigned count=word(c,a+4);uint32_t data=a+6+8*count;
         if(count>256||data>a+size)return;
-        for(unsigned n=0;n<count&&hud_count<8;n++){
+        for(unsigned n=0;n<count;n++){
             const char *label=(const char*)c->mem+a+6+4*n;
-            if(memcmp(label,"endl",4)&&memcmp(label,"endr",4)&&memcmp(label,"sign",4))continue;
+            int right=!memcmp(label,"endr",4);
+            if(!right&&memcmp(label,"endl",4))continue;
             uint32_t p=data+dword(c,a+6+4*count+4*n);
             if(p<data||p+16>a+size)continue;
-            hud_shapes[hud_count].address=p;hud_shapes[hud_count].begin=a;hud_shapes[hud_count].end=a+size;
-            hud_shapes[hud_count++].left=!memcmp(label,"endl",4);
+            unsigned stride=word(c,p),h=word(c,p+2),pitch=word(c,p+14);
+            if(stride*4!=CAP_WIDTH||h!=SIGN_HEIGHT)continue;
+            if(!pitch)pitch=h*stride;
+            if(pitch<h*stride||p+16+3*pitch+h*stride>a+size)continue;
+            SignCap *cap=&sign_caps[right];unsigned opaque=0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<CAP_WIDTH;x++){
+                uint8_t index=c->mem[p+16+(x&3)*pitch+y*stride+x/4];
+                cap->pixel[y][x]=index;
+                opaque+=index!=255;
+            }
+            cap->loaded=opaque>=32;
         }
         return;
     }
@@ -87,19 +95,6 @@ void wide_observe(CPU *c){
     page->camera_y=(int16_t)mem_read16(c,0x2580,0x528e);
     unsigned pitch=word(c,a+14);if(!pitch)pitch=span;
     if(pitch<span||a+16+pitch*3+span>MEM_SIZE)return;
-    for(unsigned n=0;n<hud_count;n++)if(hud_shapes[n].address==a&&h<=42&&y>=0&&y<42){
-        if(hud_shapes[n].left&&w<=8){
-            memset(page->hud_mask,0,sizeof page->hud_mask);
-            page->hud_x=x;page->hud_y=y;page->hud_w=w;page->hud_h=h;page->hud_valid=1;
-            for(unsigned sy=0;sy<h;sy++)for(unsigned sx=0;sx<w;sx++)
-                page->hud_probe[sy*8+sx]=c->mem[a+16+(sx&3)*pitch+sy*stride+sx/4];
-        }
-        for(unsigned sy=0;sy<h&&y+(int)sy<42;sy++)for(unsigned sx=0;sx<w;sx++){
-            int dx=x+sx,dy=y+sy;
-            if(dx>=0&&dx<320&&c->mem[a+16+(sx&3)*pitch+sy*stride+sx/4]!=255)page->hud_mask[dy*320+dx]=1;
-        }
-        break;
-    }
     Background *background=NULL;for(unsigned n=0;n<background_count;n++)if(backgrounds[n].address==a){background=&backgrounds[n];break;}
     if(background){
         unsigned n=0;for(;n<16;n++)if(page->placed[n].used&&page->placed[n].address==a)break;
@@ -138,6 +133,35 @@ void wide_observe(CPU *c){
         if(value!=255){unsigned dst=dy*CANVAS+dx+ORIGIN;page->pixels[dst]=value;page->valid[dst]=1;}
     }
 }
+static int cap_matches(const SignCap *cap,const uint32_t *classic,const uint32_t *pal,int x){
+    for(int y=0;y<SIGN_HEIGHT;y++)for(int i=0;i<CAP_WIDTH;i++){
+        unsigned index=cap->pixel[y][i];
+        if(index!=255&&classic[y*320+x+i]!=pal[index])return 0;
+    }
+    return 1;
+}
+static void preserve_sign(const uint32_t *classic,const uint32_t *pal,uint32_t *out,int w,int left){
+    // The original can copy a completed word onto the visible page without
+    // issuing a new sequence of component draws there. Find both live caps on
+    // that page, so changing from a short letter to a long word works as well.
+    if(!sign_caps[0].loaded||!sign_caps[1].loaded)return;
+    for(int x=0;x+48+CAP_WIDTH<=320;x++){
+        if(!cap_matches(&sign_caps[0],classic,pal,x))continue;
+        for(int end=x+48;end+CAP_WIDTH<=320;end+=24){
+            if(!cap_matches(&sign_caps[1],classic,pal,end))continue;
+            for(int y=0;y<SIGN_HEIGHT;y++){
+                const uint32_t *src=classic+y*320;
+                uint32_t *dst=out+y*w-left;
+                memcpy(dst+x+CAP_WIDTH,src+x+CAP_WIDTH,(end-x-CAP_WIDTH)*sizeof(*src));
+                for(int i=0;i<CAP_WIDTH;i++){
+                    if(sign_caps[0].pixel[y][i]!=255)dst[x+i]=src[x+i];
+                    if(sign_caps[1].pixel[y][i]!=255)dst[end+i]=src[end+i];
+                }
+            }
+            return;
+        }
+    }
+}
 int wide_compose(uint16_t base,const uint32_t *classic,const uint32_t *pal,uint32_t *out){
     if(!scene_active)return 0;
     WidePage *page=NULL;for(unsigned n=0;n<PAGES;n++)if(pages[n].used&&pages[n].base==base)page=&pages[n];
@@ -162,20 +186,7 @@ int wide_compose(uint16_t base,const uint32_t *classic,const uint32_t *pal,uint3
     for(int y=0;y<h;y++)for(int x=0;x<w;x++){
         int sx=left+x;out[y*w+x]=(sx>=0&&sx<320)?classic[(top+y)*320+sx]:pal[page->pixels[(top+y)*CANVAS+sx+ORIGIN]];
     }
-    // The original sign is screen-space UI. Keep its native pixels at the top
-    // when the downstairs world is cropped. A complete original left-cap match
-    // proves it is still visible; stale masks cannot restore a hidden sign or
-    // bring back the neighboring floor. Transparent frame corners stay clear.
-    if(top&&page->hud_valid){
-        int matches=0,visible=1;
-        for(int y=0;y<page->hud_h&&visible;y++)for(int x=0;x<page->hud_w;x++){
-            int sx=page->hud_x+x,sy=page->hud_y+y;unsigned index=page->hud_probe[y*8+x];
-            if(index==255||sx<0||sx>=320||sy<0||sy>=200)continue;
-            if(classic[sy*320+sx]!=pal[index]){visible=0;break;}matches++;
-        }
-        if(visible&&matches>=32)for(int y=0;y<42&&y<h;y++)for(int x=0;x<320;x++)
-            if(page->hud_mask[y*320+x])out[y*w+x-left]=classic[y*320+x];
-    }
+    if(top)preserve_sign(classic,pal,out,w,left);
     page->rebuild_sides=0;
     return 1;
 }

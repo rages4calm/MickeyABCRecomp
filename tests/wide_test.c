@@ -47,13 +47,25 @@ int main(void){
  wide_asset(&c,"DN0.PNS",0x30000,58910);draw(&c,0x3000e,-256,16);
  CHECK(wide_compose(0,classic,pal,out));CHECK(out[72]==classic[16*320]);
  CHECK(out[183*392+72]==classic[199*320]);
- // Original screen-space signs remain complete above the cropped world.
- asset(&c,0x90000,2,42,3);memcpy(c.mem+0x90006,"endl",4);
- wide_asset(&c,"UPPER",0x90000,1374);draw(&c,0x9000e,24,0);
- for(unsigned y=0;y<42;y++)for(unsigned x=24;x<32;x++)classic[y*320+x]=pal[3];
+ // A short letter and a longer word share the original cap sprites. The
+ // display page can receive a copied sign without any individual sprite draws.
+ const unsigned cap_size=16+2*42*4,font=0x90000,first=font+22;
+ put32(&c,font,22+2*cap_size);put16(&c,font+4,2);
+ memcpy(c.mem+font+6,"endlendr",8);put32(&c,font+14,0);put32(&c,font+18,cap_size);
+ for(unsigned side=0;side<2;side++){
+  unsigned p=first+side*cap_size;
+  put16(&c,p,2);put16(&c,p+2,42);put16(&c,p+12,0x0201);
+  memset(c.mem+p+16,3+side,cap_size-16);c.mem[p+16]=255;
+ }
+ wide_asset(&c,"UPPER",font,22+2*cap_size);
+ for(unsigned y=0;y<42;y++)for(unsigned x=24;x<80;x++)classic[y*320+x]=pal[x<32?3:x<72?9:4];
  CHECK(wide_compose(0,classic,pal,out));CHECK(out[30*392+96]==pal[3]);
- // After the native game erases the sign, its stale mask must not restore it.
- classic[24]=0;CHECK(wide_compose(0,classic,pal,out));
+ classic[24]=0x123456;CHECK(wide_compose(0,classic,pal,out));CHECK(out[96]==classic[16*320+24]);
+ for(unsigned y=0;y<42;y++)for(unsigned x=72;x<224;x++)classic[y*320+x]=pal[x<216?9:4];
+ classic[20*320+200]=pal[15];
+ CHECK(wide_compose(0,classic,pal,out));CHECK(out[20*392+272]==pal[15]);CHECK(out[41*392+291]==pal[4]);
+ // An erased native cap invalidates the sign on that same frame.
+ classic[320+216]=0;CHECK(wide_compose(0,classic,pal,out));
  CHECK(out[30*392+96]==classic[46*320+24]);
  free(saved);free(classic);free(out);free(c.mem);puts("ok: expanded artwork, edge clamping, native center, alpha, dirty clips, and read-only observation");return 0;
 }
