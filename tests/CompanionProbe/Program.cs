@@ -3,15 +3,20 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Companion.Launcher.Core;
 
-var output=Path.GetFullPath(args.Single());
+var output=Path.GetFullPath(args[0]);
 if(Directory.Exists(output))throw new IOException("Use a fresh probe output directory.");
 Directory.CreateDirectory(output);
 var adapter=new GameAdapter(Path.Combine(output,"preferences"));var profile=adapter.Profiles.Single();
 var values=adapter.Definition.Options.ToDictionary(o=>o.Id,o=>o.DefaultValue);
 values["game.speed"]=OptionValue.From("1.5");values["audio.mute"]=OptionValue.From(true);
+if(args.Length==3&&args[1]=="--setup")values["setup.source"]=OptionValue.From(Path.GetFullPath(args[2]));
 var initial=adapter.ReadSettings(profile);adapter.ApplySettings(profile,values,initial.Revision);
 var applied=adapter.ReadSettings(profile);
 if(applied.Values["game.speed"].ToString()!="1.5")throw new Exception("Settings did not round trip.");
+if(args.Length==3&&args[1]=="--setup"){
+ using var setupTimeout=new CancellationTokenSource(TimeSpan.FromMinutes(5));
+ await adapter.SetupAsync(profile,null,setupTimeout.Token);
+}
 var readiness=adapter.CheckReady(profile,applied.Values);if(!readiness.Ready)throw new IOException(readiness.Summary);
 var plan=adapter.BuildLaunchPlan(profile,applied.Values,false);
 var info=new ProcessStartInfo(plan.Executable){WorkingDirectory=plan.WorkingDirectory,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};

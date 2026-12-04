@@ -9,7 +9,19 @@ artwork, a Companion launcher, and recomp-launcher installer integration.
 uses `MICKPVGA.EXE`; the different 16-color `MICKEY.EXE` package is not the target.
 There is no printed-manual code puzzle at startup.
 
-## Build and play on Windows
+## Companion preview download
+
+The Windows preview ZIP on the [Releases page](https://github.com/rages4calm/MickeyABCRecomp/releases)
+contains the Companion and the build sources. Extract the whole ZIP to a
+writable folder, then open `Play.cmd`. Choose your original shaded game folder
+or ZIP under **Game files**, press **Apply**, and run **Setup**. Once ready,
+press **Play**. You do not need Git for this package.
+
+The preview does not bundle original game files or a precompiled game. The
+first setup builds the native executable locally. This remains a development
+preview while activity coverage, timing, and expanded widescreen are improved.
+
+## Build and play from source on Windows
 
 1. Install [Git](https://git-scm.com/downloads/win), then obtain the source:
    ```powershell
@@ -93,7 +105,9 @@ It opens the Companion when playing. The all-games catalog requires a separate
 upstream listing; this repository does not claim it is already listed.
 
 `recomplauncher.json` supplies the separate community RecompLauncher manifest.
-A client installation has not yet been qualified. Neither launcher bundles or
+The manifest validates against the upstream SDK schema. Managed Companion
+preferences use `{data}/companion`; an actual client installation has not yet
+been qualified. Neither launcher bundles or
 automatically downloads the original game.
 
 ## License

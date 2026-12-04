@@ -96,3 +96,16 @@ project inputs; they do not grant a license to redistribute the original game.
   passed after the PIC mask/priority/EOI fixes.
 - GitHub’s Windows installer build completed successfully. Running that installer
   through a new user installation remains separate qualification work.
+
+The Git-free Companion package was extracted into a path containing spaces.
+A copy of the actual adapter probe inside that package applied an original-file
+source path, called `SetupAsync`, verified readiness, and launched the newly
+built native executable headlessly. It passed with the original executable
+unchanged. The package contains zero original files, generated game files, or
+native game executables; its Companion and source are the bootstrap.
+
+All 26 refreshed house scans completed without static misses. Four attempted
+fair-letter scans also exited successfully, but their captures showed home
+activities: the prelude F input arrived too early. They are explicitly excluded
+from fair-activity qualification. The separate reviewed fair-entry route remains
+the valid evidence for reaching that area.

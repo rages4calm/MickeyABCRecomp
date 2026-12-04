@@ -1,8 +1,20 @@
 {
-  "$schema":"https://recomplauncher.com/schema/recomplauncher.json",
-  "format":1,
-  "name":"Mickey's ABC's Companion",
-  "repo":"rages4calm/MickeyABCRecomp",
-  "start":{"program":["Companion/mickey-abc.Companion.exe"]},
-  "saves":["{install}/game_data/vga","{install}/generated/image.bin","{install}/work/screenshots"]
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Mickey's ABC's Companion",
+  "repo": "rages4calm/MickeyABCRecomp",
+  "start": {
+    "program": [
+      "Companion/mickey-abc.Companion.exe"
+    ],
+    "env": {
+      "MICKEY_COMPANION_DATA": "{data}/companion"
+    }
+  },
+  "saves": [
+    "{install}/game_data/vga",
+    "{install}/generated/image.bin",
+    "{install}/work/screenshots",
+    "{data}/companion"
+  ]
 }

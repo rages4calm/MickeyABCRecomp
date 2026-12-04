@@ -92,7 +92,8 @@ static void frame(int save)
         SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
         SDL_RenderCopy(renderer,texture,NULL,&dst);
         if(menu_open){
-            const char *items[]={"Resume",game_speed==1.0?"Game speed: 1x":"Game speed: 2x",integer_scale?"Picture: integer pixels":"Picture: original 4:3",muted?"Sound: muted":"Sound: on",(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
+            char speed_label[48];snprintf(speed_label,sizeof speed_label,"Game speed: %.2gx",game_speed);
+            const char *items[]={"Resume",speed_label,integer_scale?"Picture: integer pixels":"Picture: original 4:3",muted?"Sound: muted":"Sound: on",(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
             menu_draw(renderer,w,h,items,6,menu_selected);
         }
         if(save){SDL_Surface *s=SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_ABGR8888);if(s){if(SDL_RenderReadPixels(renderer,NULL,SDL_PIXELFORMAT_ABGR8888,s->pixels,s->pitch)==0)SDL_SaveBMP(s,shot);SDL_FreeSurface(s);}}
