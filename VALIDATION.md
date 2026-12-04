@@ -44,7 +44,7 @@ Widescreen uses a 426×200 original-art view outside and a 392×184 view inside.
 python tools/check_floor_scroll.py --exe Game/MickeyABC.exe --output work/pole-check
 ```
 
-VGA register readback and plane-latch tests cover the original drawing operations used for letters and sprites. A Windows 1080p DXGI capture measured 1,239 presentation intervals at 59.9844 frames per second. The median interval was 16.686 ms, the 95th percentile was 17.610 ms and the 99th percentile was 17.978 ms. A person's experience on a physical display remains a separate check.
+VGA register readback and plane-latch tests cover the original drawing operations used for letters and sprites. A Windows 1080p DXGI capture on the release candidate measured 1,245 presentation intervals at 59.965 frames per second. The median interval was 16.678 ms, the 95th percentile was 17.663 ms and the 99th percentile was 17.945 ms. A person's experience on a physical display remains a separate check.
 
 The fast-scrolling option shortens waits during camera movement while keeping the original music and speech clocks. At 1× a W/R comparison took 24.126 seconds at original transition speed and 23.146 seconds with faster scrolling. Both paths made 2,786 bitmap calls and retained the 13,888 Hz PCM source rate. The separate game-speed option changes the game and music clock.
 
@@ -63,7 +63,9 @@ python tests/keyboard_qol.py --output .local/keyboard-controls
 
 The device probe plays W/R through the Windows SDL renderer and actual SDL audio output queue. Its disk driver writes to a clock-paced local pipe, which captures the output without a speaker. At 0%, 50% and 100% music, all 103 tested non-silent waveform windows arrived byte-for-byte in order. There was no queue reset or clipped sample in these runs. A music-only section dropped approximately 6 dB at half level, and the spoken greeting stayed within 0.02 dB across the three settings. These are digital output measurements. The owner’s listening check covers the radio excerpt.
 
-The keyboard test posts messages solely to the test game's window. It checks F2 before and during an activity, coalescing repeated requests, F10 menu navigation, the rendered music percentage after pressing Left, and resuming with F2.
+An occasional dropped key was traced to the original idle input loop. A letter arriving after the loop sampled the keyboard could be discarded by its subsequent queue drain. A deterministic regression delivers all 52 uppercase and lowercase ASCII letters in that interval and verifies each reaches the next prompt exactly once. It also checks the other original drain callers, nonletters and input order.
+
+The Windows keyboard test posts messages solely to the test game's window. It checks F2 before and during an activity, coalescing repeated requests, F10 menu navigation, the rendered music percentage after pressing Left, and resuming with F2.
 
 ## CPU and native regressions
 
@@ -75,7 +77,7 @@ ctest --test-dir .local/player-build --output-on-failure
 python tools/verify_blocks.py
 ```
 
-Use CTest from the downloaded portable CMake toolchain if needed. All eight suites passed. They exercise arithmetic and flags, Sound Blaster, PIC, PIT, memory hooks, widescreen composition, isolated camera waits, and VGA operations. The 125 Sound Blaster checks cover sample order through delayed IRQ service, true gaps, fractional-rate output, DSP reset, direct DAC, and resume after exhaustion. All 96 deterministic compiled blocks agreed with Unicorn for defined flags, registers, memory, and control flow. I/O, REP, undefined flags and unsupported reference stack-wrap cases are excluded from that comparison.
+Use CTest from the downloaded portable CMake toolchain if needed. Nine suites cover arithmetic and flags, Sound Blaster, PIC, PIT, memory hooks, widescreen composition, isolated camera waits, VGA operations and keyboard input timing. The 125 Sound Blaster checks cover sample order through delayed IRQ service, true gaps, fractional-rate output, DSP reset, direct DAC, and resume after exhaustion. All 96 deterministic compiled blocks agreed with Unicorn for defined flags, registers, memory, and control flow. I/O, REP, undefined flags and unsupported reference stack-wrap cases are excluded from that comparison.
 
 ## Installation and launchers
 
