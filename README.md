@@ -2,6 +2,8 @@
 
 A native Windows recompilation of the shaded DOS edition. Start at the original title screen, choose uppercase or lowercase, and explore Mickey’s house and the fair with the keyboard. The game uses the original artwork, recorded voices and FM music. [Original visual reference](https://www.youtube.com/watch?v=b_kUSpgKZn0) · [pcrecomp](https://github.com/sp00nznet/pcrecomp)
 
+[Watch the native PC trailer on YouTube](https://youtu.be/aQtA3Hs_kyw)
+
 ## Download and play
 
 1. Download **MickeyABCRecomp-v0.1.1-Windows-x64.zip** from the [Windows release](https://github.com/rages4calm/MickeyABCRecomp/releases/tag/v0.1.1). Extract the entire ZIP into a writable folder.
@@ -94,6 +96,16 @@ cd MickeyABCRecomp
 For an existing clone, use `git submodule update --init --recursive`. The Windows release ZIP includes both pinned dependencies. GitHub’s automatic source archives omit them. Building Companion from source also needs .NET 10, which setup can download.
 
 The build unpacks and relocates the supported DOS executable, discovers its basic blocks and uses pcrecomp to translate them into C ahead of time. Native code supplies the DOS, BIOS, VGA, PIT and Sound Blaster interfaces. SDL2 presents frames and collects keyboard input. ymfm synthesizes the original AdLib music. An unknown target stops with a diagnostic. There is no runtime x86 interpreter or JIT.
+
+## Screenshots
+
+Captured from the native Windows recompilation at 1280×720.
+
+![Original shaded title screen](docs/screenshots/title.png)
+
+![Mickey’s house in expanded widescreen, showing the complete lowercase radio sign](docs/screenshots/house-radio.png)
+
+![The fair in expanded widescreen, showing the complete uppercase RIBBON sign](docs/screenshots/fair-ribbon.png)
 
 ## What has been tested
 

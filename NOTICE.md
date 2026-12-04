@@ -1,7 +1,9 @@
 # Third-party notices
 
-The project source is MIT licensed. Original game code, artwork, music, voices,
-and other game data are not covered by this license and are not distributed here.
+The project source is MIT licensed. The screenshots in docs/screenshots/ show
+the original game artwork and retain its original copyright. Original game code,
+artwork, music, voices and other game content are outside the project’s MIT license.
+Players supply the original game files for import and local recompilation.
 
 - [pcrecomp](https://github.com/sp00nznet/pcrecomp), MIT, copyright 2026 sp00nz.
   The static lifter uses its decoder and arithmetic lowering; the CPU helpers and
