@@ -91,6 +91,8 @@ def check_easy_setup(game, game_id, command, call, manifest, client_data):
                 setup_output = (client_data/'setup-output'/f'{game_id}.log').read_text(errors='replace')
                 if 'MICKPVGA.EXE' not in setup_output or 'Checking original files' not in setup_output:
                     raise RuntimeError(f'Could not confirm the actual importer rejected the ZIP: {setup_output[-1400:]}')
+                if 'WRONG_INPUT|game|' not in progress['text'] or 'MICKPVGA.EXE' not in progress['text']:
+                    raise RuntimeError(f'The Easy Setup error did not identify the correct edition: {progress}')
                 return dict(settings=len(settings), backedUp=2, restored=restored,
                             prepareRejected=progress['text'], launchWithoutOriginal=False)
         time.sleep(0.5)

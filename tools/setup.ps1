@@ -71,5 +71,5 @@ try {
     }
     Write-Stage 7 '1' 'Ready to play'
     Write-Host 'Open Play.cmd. Original game files stay on this computer.'
-} catch {Write-Error ("Setup stopped: "+$_.Exception.Message);exit 1}
+} catch {[Console]::Error.WriteLine('Setup stopped: '+$_.Exception.Message);exit 1}
 finally {if($setupLock){$setupLock.Dispose()}}

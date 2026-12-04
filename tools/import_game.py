@@ -83,6 +83,12 @@ def main():
                 if not data:raise ValueError('Managed data directory is missing')
                 target=Path(data)/'original-vga'
             print('Imported verified game files to',import_game(a.source,target))
-    except (ValueError,OSError,zipfile.BadZipFile) as e:print(f'Setup stopped: {e}');return 1
+    except (ValueError,zipfile.BadZipFile) as e:
+        print(f'Setup stopped: {e}')
+        reason='Choose the complete shaded DOS game folder or .zip containing MICKPVGA.EXE and SB15.DRV.'
+        if os.environ.get('RECOMPLAUNCHER')=='1':print('wrong-input game '+reason)
+        else:print(reason)
+        return 1
+    except OSError as e:print(f'Setup stopped: {e}');return 1
     return 0
 if __name__=='__main__':raise SystemExit(main())
