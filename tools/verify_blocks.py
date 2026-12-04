@@ -55,4 +55,3 @@ def main():
     (ROOT/'work/block-conformance.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
     return bool(failures)
 if __name__=='__main__':sys.exit(main())
-

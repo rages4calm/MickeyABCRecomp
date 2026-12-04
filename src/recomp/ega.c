@@ -138,13 +138,13 @@ void ega_write8(uint32_t off, uint8_t value)
         return;
     }
     g_ega_writes++;
-    /* debug: BOLO_EGADUMP=N snapshots the planes after N writes and exits */
+    /* debug: MICKEY_EGADUMP=N snapshots the planes after N writes and exits */
     static long dump_at = -1;
-    if (dump_at < 0) { const char *e = getenv("BOLO_EGADUMP"); dump_at = e ? atol(e) : 0; }
+    if (dump_at < 0) { const char *e = getenv("MICKEY_EGADUMP"); dump_at = e ? atol(e) : 0; }
     if (dump_at && g_ega_writes == dump_at) { ega_dump("work/ega_planes.bin"); _Exit(0); }
     int mode = gc_mode & 3;
     static int stat = -1;
-    if (stat < 0) stat = getenv("BOLO_EGASTAT") != NULL;
+    if (stat < 0) stat = getenv("MICKEY_EGASTAT") != NULL;
     extern unsigned long g_last_enter;
     if (stat) {     /* histogram: (writer, write mode, map mask, ALU op) */
         static struct { unsigned long fn; int key; long n; } h[256];
@@ -211,4 +211,3 @@ void ega_dump(const char *path)
     fprintf(stderr, "\n[EGA] nonzero bytes per plane (64K): %ld %ld %ld %ld\n",
             nz[0], nz[1], nz[2], nz[3]);
 }
-

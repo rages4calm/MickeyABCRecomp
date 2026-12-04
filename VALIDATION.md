@@ -25,7 +25,9 @@ probe compares 96 deterministic compiled blocks against Unicorn x86-16,
 including registers, defined flags, memory, and control flow. It excludes I/O,
 REP, undefined-flag cases, and 16-bit stack-wrap cases Unicorn does not model
 correctly. Sound Blaster checks cover DSP reset, DMA sample order including the
-last sample, and one-shot IRQ delivery. These are not whole-game proofs.
+last sample, and one-shot IRQ delivery. PIC regression checks cover masks, fixed priority,
+and EOI, preventing delivery of the same IRQ before it is acknowledged.
+These are not whole-game proofs.
 
 ## Actual Companion launch
 
@@ -77,3 +79,20 @@ python tools/pcrecomp/tools/audit_repo.py .
 Never track original assets, generated translations, game executables, private
 captures, or saved game data. Source metadata and hashes are distributable
 project inputs; they do not grant a license to redistribute the original game.
+
+## Development preview evidence (December 4, 2026)
+
+- Fresh recursive clone of the public repository completed every setup step,
+  imported verified files, built native C, packed the shared SDK, and published
+  the self-contained Companion. Its native executable then completed a bounded
+  title boot. Tool caches and the existing .NET SDK were available.
+- The native fair entry was reviewed after the keyboard F route traversed the
+  kitchen and living room. This qualifies that route’s visible destination,
+  not every fair activity.
+- Bounded C switch-table discovery raised the translated set to 12,329 blocks
+  with zero lowering errors. The lifter now rejects unsupported lowering before
+  producing a build rather than accepting a diagnostic stub.
+- Three native regression suites and 96 compiled-block reference comparisons
+  passed after the PIC mask/priority/EOI fixes.
+- GitHub’s Windows installer build completed successfully. Running that installer
+  through a new user installation remains separate qualification work.

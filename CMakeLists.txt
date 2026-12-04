@@ -6,7 +6,7 @@ file(GLOB LIFTED CONFIGURE_DEPENDS generated/blocks_*.c)
 if(NOT LIFTED)
   message(FATAL_ERROR "Run python tools/lift_mickey.py first")
 endif()
-add_executable(MickeyABC src/main.c src/menu.c src/soundblaster.c src/recomp/cpu.c src/recomp/dos_compat.c
+add_executable(MickeyABC src/main.c src/menu.c src/pic.c src/soundblaster.c src/recomp/cpu.c src/recomp/dos_compat.c
   src/opl.cpp tools/pcrecomp/third_party/ymfm/ymfm_opl.cpp
   tools/pcrecomp/third_party/ymfm/ymfm_adpcm.cpp tools/pcrecomp/third_party/ymfm/ymfm_pcm.cpp
   src/recomp/ega.c src/recomp/hal/input.c src/recomp/hal/video.c
@@ -28,3 +28,6 @@ target_link_libraries(soundblaster_selftest PRIVATE SDL2::SDL2)
 target_compile_definitions(soundblaster_selftest PRIVATE SDL_MAIN_HANDLED)
 add_test(NAME soundblaster_pcm_and_irq COMMAND soundblaster_selftest)
 set_tests_properties(soundblaster_pcm_and_irq PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+add_executable(pic_selftest tests/pic_test.c src/pic.c)
+target_include_directories(pic_selftest PRIVATE src)
+add_test(NAME pic_masks_priority_and_eoi COMMAND pic_selftest)

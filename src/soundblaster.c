@@ -80,5 +80,3 @@ void sb_mix(int16_t *out,unsigned frames,int output_rate){
 }
 int sb_take_irq(void){SDL_LockMutex(mutex);int v=irq;irq=0;SDL_UnlockMutex(mutex);return v;}
 void sb_report(void){fprintf(stderr,"PCM: buffers=%llu samples=%llu rate=%u Hz\n",buffers,samples,rate);}
-
-

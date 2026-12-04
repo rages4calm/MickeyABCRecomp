@@ -13,4 +13,3 @@ void native_halt(CPU *cpu);
 void recomp_div0(const char *operation);
 int recomp_dispatch(CPU *cpu, uint16_t seg, uint16_t off);
 #endif
-

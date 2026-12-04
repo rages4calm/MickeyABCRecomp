@@ -5,10 +5,13 @@
 #include "opl.h"
 #include "soundblaster.h"
 #include "menu.h"
+#include "pic.h"
 #include <SDL.h>
 #include <string.h>
 #include <io.h>
 #include <fcntl.h>
+#include <direct.h>
+#include <time.h>
 
 static CPU cpu_state;
 static DosState dos;
@@ -31,12 +34,6 @@ static Uint32 capture_ms=2000,next_capture;
 static int trace_input;
 static double next_irq, bios_time;
 static unsigned long long irq0_count;
-static uint8_t pic_in_service;
-void native_pic_eoi(uint8_t command){
-    if(!(command&0x20))return;
-    if(command&0x40)pic_in_service&=(uint8_t)~(1u<<(command&7));
-    else for(unsigned n=0;n<8;n++)if(pic_in_service&(1u<<n)){pic_in_service&=(uint8_t)~(1u<<n);break;}
-}
 static void audio(void *ud,Uint8 *stream,int len);
 static Uint32 last_audio;
 static FILE *audio_record;
@@ -95,12 +92,20 @@ static void frame(int save)
         SDL_SetRenderDrawColor(renderer,0,0,0,255);SDL_RenderClear(renderer);
         SDL_RenderCopy(renderer,texture,NULL,&dst);
         if(menu_open){
-            const char *items[]={"Resume",game_speed==1.0?"Animation speed: original":"Animation speed: 2x",integer_scale?"Picture: integer pixels":"Picture: original 4:3",muted?"Sound: muted":"Sound: on",(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
+            const char *items[]={"Resume",game_speed==1.0?"Game speed: 1x":"Game speed: 2x",integer_scale?"Picture: integer pixels":"Picture: original 4:3",muted?"Sound: muted":"Sound: on",(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?"Fullscreen: on":"Fullscreen: off","Quit"};
             menu_draw(renderer,w,h,items,6,menu_selected);
         }
         if(save){SDL_Surface *s=SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_ABGR8888);if(s){if(SDL_RenderReadPixels(renderer,NULL,SDL_PIXELFORMAT_ABGR8888,s->pixels,s->pitch)==0)SDL_SaveBMP(s,shot);SDL_FreeSurface(s);}}
         SDL_RenderPresent(renderer);
     }
+}
+static void capture_manual(void){
+    _mkdir("work");_mkdir("work/screenshots");
+    char stamp[40],path[128];time_t now=time(NULL);struct tm *local=localtime(&now);
+    if(!local)return;
+    strftime(stamp,sizeof stamp,"%Y%m%d-%H%M%S",local);
+    snprintf(path,sizeof path,"work/screenshots/mickey-abc-%s-%03u.bmp",stamp,SDL_GetTicks()%1000);
+    const char *saved=shot;shot=path;frame(1);shot=saved;
 }
 static uint8_t scan(SDL_Scancode s)
 {
@@ -126,7 +131,7 @@ static void pump(void)
         if(e.type==SDL_KEYDOWN){
             if(e.key.keysym.sym==SDLK_F10){menu_open=!menu_open;paused=menu_open;menu_selected=0;continue;}
             if(menu_open){
-                switch(e.key.keysym.sym){case SDLK_ESCAPE:menu_open=paused=0;break;case SDLK_UP:menu_selected=(menu_selected+5)%6;break;case SDLK_DOWN:menu_selected=(menu_selected+1)%6;break;case SDLK_RETURN:menu_action(menu_selected);break;case SDLK_F12:frame(1);break;default:break;}
+                switch(e.key.keysym.sym){case SDLK_ESCAPE:menu_open=paused=0;break;case SDLK_UP:menu_selected=(menu_selected+5)%6;break;case SDLK_DOWN:menu_selected=(menu_selected+1)%6;break;case SDLK_RETURN:menu_action(menu_selected);break;case SDLK_F12:capture_manual();break;default:break;}
                 continue;
             }
             if(e.key.keysym.sym==SDLK_PAUSE){paused=!paused;continue;}
@@ -134,7 +139,7 @@ static void pump(void)
             if(e.key.keysym.sym==SDLK_i&&(e.key.keysym.mod&KMOD_CTRL)){integer_scale=!integer_scale;continue;}
             if(e.key.keysym.sym==SDLK_TAB){game_speed=game_speed==1.0?2.0:1.0;continue;}
             if(e.key.keysym.sym==SDLK_F11){SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN_DESKTOP)?0:SDL_WINDOW_FULLSCREEN_DESKTOP);continue;}
-            if(e.key.keysym.sym==SDLK_F12){frame(1);continue;}
+            if(e.key.keysym.sym==SDLK_F12){capture_manual();continue;}
             uint8_t ascii=0;SDL_Keycode k=e.key.keysym.sym;
             if(k>=32&&k<127)ascii=k;
             if(k==SDLK_RETURN)ascii=13;if(k==SDLK_ESCAPE)ascii=27;if(k==SDLK_BACKSPACE)ascii=8;
@@ -284,14 +289,14 @@ int main(int argc,char **argv)
             if((blocks&1023)==0||timer_poll)pump();
             double now=SDL_GetTicks();
             if(now>=bios_time){uint32_t t=(uint32_t)((now-started)*18.2065/1000.);mem_write16(c,0x40,0x6c,t);mem_write16(c,0x40,0x6e,t>>16);bios_time=now+10;}
-            if(now>=next_irq&&(c->flags&FLAG_IF)&&!(pic_in_service&1)){
+            if(now>=next_irq&&(c->flags&FLAG_IF)&&native_pic_can_deliver(0)){
                 double hz=dos.timer.tick_rate_hz;next_irq=now+1000./(hz*game_speed);irq0_count++;
                 uint32_t v=mem_read16(c,0,8*4)|((uint32_t)mem_read16(c,0,8*4+2)<<16);
                 if(!v)v=dos.ivt[8]?dos.ivt[8]:dos.ivt[0x1c];
-                if(v){pic_in_service|=1;push16(c,c->flags);push16(c,c->cs);push16(c,c->ip);c->flags&=~FLAG_IF;c->cs=v>>16;c->ip=v;}
+                if(v){native_pic_begin(0);push16(c,c->flags);push16(c,c->cs);push16(c,c->ip);c->flags&=~FLAG_IF;c->cs=v>>16;c->ip=v;}
             }
-            if((c->flags&FLAG_IF)&&!pic_in_service&&sb_take_irq()){
-                pic_in_service|=0x80;
+            if((c->flags&FLAG_IF)&&native_pic_can_deliver(7)&&sb_take_irq()){
+                native_pic_begin(7);
                 uint32_t v=mem_read16(c,0,0xf*4)|((uint32_t)mem_read16(c,0,0xf*4+2)<<16);
                 push16(c,c->flags);push16(c,c->cs);push16(c,c->ip);c->flags&=~FLAG_IF;c->cs=v>>16;c->ip=v;
             }
@@ -309,4 +314,3 @@ int main(int argc,char **argv)
     if(profile_hits){f=fopen("work/profile.bin","wb");if(f){fwrite(profile_hits,sizeof(*profile_hits),MEM_SIZE,f);fclose(f);}free(profile_hits);}
     sb_report();cpu_free(c);return status;
 }
-

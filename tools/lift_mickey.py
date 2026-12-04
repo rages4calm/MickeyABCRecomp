@@ -98,6 +98,7 @@ def main():
     blocks = {}
     catalog=[]
     errors = []
+    switch_tables = {}
     def enqueue(s,o):
         p=(s&65535,o&65535)
         if p not in blocks:
@@ -142,6 +143,20 @@ def main():
         if flow:
             m,op = flow.mnemonic,flow.op1
             fall = (flow.address+flow.length)&65535
+            # Bounded 16-bit C switch idiom: CMP AX,max; JBE dispatch;
+            # JMP default; SHL AX,1; XCHG AX,BX; JMP CS:[BX+table].
+            # The compare proves the table extent; never scan arbitrary data
+            # for plausible instruction addresses.
+            if m=='jmp' and flow.address>=11:
+                guard=bytes(mem[seg*16+flow.address-11:seg*16+flow.address+5])
+                if len(guard)==16 and guard[0]==0x3d and guard[3:6]==b'\x76\x03\xe9' and guard[8:14]==b'\xd1\xe0\x93\x2e\xff\xa7':
+                    count=struct.unpack_from('<H',guard,1)[0]+1
+                    table=struct.unpack_from('<H',guard,14)[0]
+                    if table==fall and count<=256:
+                        targets=struct.unpack_from('<'+'H'*count,mem,seg*16+table)
+                        if all(LOAD*16<=seg*16+t<dgroup*16 for t in targets):
+                            for t in targets:enqueue(seg,t)
+                            switch_tables[seg,table]=count
             if m in JCC or m.startswith('loop') or m=='jcxz':
                 t=op.disp&65535
                 enqueue(seg,t);enqueue(seg,fall)
@@ -198,6 +213,7 @@ def main():
         if len(blocks)>40000: raise SystemExit('Discovery limit exceeded')
     if errors:
         (ROOT/'work/lift-errors.json').write_text(json.dumps(errors,indent=2))
+        raise SystemExit('Static lowering failed; see work/lift-errors.json')
     # Each translation unit holds a native switch for a subset of original
     # CS:IP addresses. No original opcode is fetched at runtime.
     rows=sorted(blocks.items())
@@ -225,10 +241,9 @@ def main():
         f.write(f'#define EGA_BUILD {int(profile.get("edition","ega")=="ega")}\n')
         f.write('#define DEFAULT_DATA '+json.dumps(profile.get('data_root','.'))+'\n')
         f.write('#define DOS_COMMAND '+json.dumps(profile.get('command_line',''))+'\n')
-    report=dict(exe_sha256=EXPECTED,pcrecomp_commit=profile.get('toolkit_commit','c15bbe6280b61a04baa62157c71962578f8f2827'),blocks=len(blocks),lift_errors=errors,seeds=len(seeds),module_bytes=module_size)
+    report=dict(exe_sha256=EXPECTED,pcrecomp_commit=profile.get('toolkit_commit','c15bbe6280b61a04baa62157c71962578f8f2827'),blocks=len(blocks),lift_errors=errors,seeds=len(seeds),module_bytes=module_size,switch_tables=[dict(segment=s,offset=o,count=n) for (s,o),n in sorted(switch_tables.items())])
     (ROOT/'work/lift-report.json').write_text(json.dumps(report,indent=2))
     (out/'catalog.json').write_text(json.dumps(catalog))
     print(json.dumps(report,indent=2))
 
 if __name__=='__main__':main()
-

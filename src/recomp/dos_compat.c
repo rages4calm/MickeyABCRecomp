@@ -179,7 +179,7 @@ static uint16_t arena_alloc(CPU *cpu, uint16_t psp, uint16_t paras)
 
 void dos_init(DosState *ds, CPU *cpu, const char *game_dir)
 {
-    g_deterministic = getenv("BOLO_DETERMINISTIC") != NULL;
+    g_deterministic = getenv("MICKEY_DETERMINISTIC") != NULL;
     memset(ds, 0, sizeof(*ds));
     strncpy(ds->game_dir, game_dir, sizeof(ds->game_dir) - 1);
     g_dos = ds;
@@ -253,7 +253,7 @@ static void speaker_update(void)
     if (hz != g_speaker_hz && g_speaker_hook) g_speaker_hook(hz);
     g_speaker_hz = hz;
 }
-/* BOLO_DETERMINISTIC: clocks advance per call, not by wall time, and no timer
+/* MICKEY_DETERMINISTIC: clocks advance per call, not by wall time, and no timer
  * IRQ -- the same machine uni_original.py models, so traces can be diffed */
 int g_deterministic = -1;
 
@@ -274,7 +274,7 @@ void dos_int21(CPU *cpu)
 {
     uint8_t ah = cpu->ah;
 
-    if (getenv("BOLO_DOSTRACE"))
+    if (getenv("MICKEY_DOSTRACE"))
         fprintf(stderr, "[int21] AH=%02X AL=%02X BX=%04X CX=%04X DX=%04X DS=%04X\n",
                 ah, cpu->al, cpu->bx, cpu->cx, cpu->dx, cpu->ds);
 
@@ -471,7 +471,7 @@ void dos_int21(CPU *cpu)
             default: mode = "rb"; break;
         }
         FILE *f = fopen(path, mode);
-        if (getenv("BOLO_DOSTRACE"))
+        if (getenv("MICKEY_DOSTRACE"))
             fprintf(stderr, "[int21] open '%s' -> %s\n", path, f ? "ok" : "not found");
         if (f) {
             int handle = dos_alloc_handle(f);
@@ -671,7 +671,7 @@ void dos_int21(CPU *cpu)
 void bios_int10(CPU *cpu)
 {
     static int trace = -1;
-    if (trace < 0) trace = getenv("BOLO_INT10") != NULL;
+    if (trace < 0) trace = getenv("MICKEY_INT10") != NULL;
     if (trace) fprintf(stderr, "[int10] AH=%02X AL=%02X BX=%04X CX=%04X DX=%04X\n",
                        cpu->ah, cpu->al, cpu->bx, cpu->cx, cpu->dx);
     switch (cpu->ah) {
@@ -704,7 +704,7 @@ void bios_int10(CPU *cpu)
         return;
     case 0x00: /* Set video mode */
         ega_set_format(cpu->al&0x7f);
-        if (getenv("BOLO_TRACE"))
+        if (getenv("MICKEY_TRACE"))
             fprintf(stderr, "[int10] set video mode AL=%02X\n", cpu->al);
         /* Store current mode in BIOS data area */
         mem_write8(cpu, 0x0040, 0x0049, cpu->al);
@@ -755,7 +755,7 @@ void bios_int10(CPU *cpu)
 
     case 0x0E: /* Teletype output */
         /* Write character and advance cursor */ {
-        if (getenv("BOLO_TRACE")) { fputc(cpu->al ? cpu->al : ' ', stderr); }
+        if (getenv("MICKEY_TRACE")) { fputc(cpu->al ? cpu->al : ' ', stderr); }
         uint8_t col = mem_read8(cpu, 0x0040, 0x0050);
         uint8_t row = mem_read8(cpu, 0x0040, 0x0051);
         if (cpu->al == 0x0D) {
@@ -798,7 +798,7 @@ void bios_int16(CPU *cpu)
 {
     KeyboardState *ks = &g_dos->keyboard;
     static int trace = -1;
-    if (trace < 0) trace = getenv("BOLO_INT10") != NULL;
+    if (trace < 0) trace = getenv("MICKEY_INT10") != NULL;
     if (trace)
         fprintf(stderr, "[int16] AH=%02X avail=%d\n", cpu->ah, keyboard_available(ks));
 
@@ -958,7 +958,7 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t value)
     }
 
     static int ptrace = -1;
-    if (ptrace < 0) ptrace = getenv("BOLO_PORTTRACE") != NULL;
+    if (ptrace < 0) ptrace = getenv("MICKEY_PORTTRACE") != NULL;
     if (ptrace && ((port >= 0x40 && port <= 0x43) || port == 0x61))
         fprintf(stderr, "[port] %lu %02X <= %02X\n", (unsigned long)clock(), port, value);
 
@@ -986,6 +986,7 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t value)
         return;
     }
 
+    if(port==0x21){extern void native_pic_set_mask(uint8_t mask);native_pic_set_mask(value);return;}
     /* PIC - acknowledge interrupt */
     if (port == 0x20) {
         extern void native_pic_eoi(uint8_t command);
@@ -999,6 +1000,7 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t value)
 
 uint8_t port_in8(CPU *cpu, uint16_t port)
 {
+    if(port==0x21){extern uint8_t native_pic_mask(void);return native_pic_mask();}
     uint8_t sb_value;if(sb_read(port,&sb_value))return sb_value;
     if(port==0x388||port==0x389)return opl_port_read(port);
     DosState *ds = g_dos;
@@ -1044,4 +1046,3 @@ uint16_t port_in16(CPU *cpu, uint16_t port)
     uint16_t lo = port_in8(cpu, port);
     return (uint16_t)(lo | ((uint16_t)port_in8(cpu, (uint16_t)(port + 1)) << 8));
 }
-

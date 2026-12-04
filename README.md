@@ -49,17 +49,18 @@ this project’s scope. Mouse input is used for the native settings menu.
 | Letters | Original alphabet activities |
 | F10 | Native settings menu |
 | F11 | Toggle fullscreen |
-| Tab | Toggle original / 2x animation speed |
+| Tab | Toggle 1x / 2x game speed |
 | Ctrl+M | Toggle mute |
 | Ctrl+I | Toggle integer scaling |
 | Pause | Pause / resume |
-| F12 | Capture a screenshot |
+| F12 | Save a timestamped screenshot under `work/screenshots` |
 
-The Companion offers window size, fullscreen, scaling, animation speed, mute,
+The Companion offers window size, fullscreen, scaling, game speed, mute,
 and original-file import/setup. Default presentation preserves the original
 4:3 screen shape. Wide windows are supported; **expanded-scene widescreen is
-not implemented yet**. Increasing presentation frame rate does not invent new
-original animation frames.
+not implemented yet**. The speed control currently changes the shared game/music clock; digitized
+voices keep their sample rate. Increasing presentation frame rate does not
+invent new original animation frames.
 
 ## How this works
 

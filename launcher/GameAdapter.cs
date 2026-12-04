@@ -22,8 +22,8 @@ public sealed class GameAdapter : JsonGameAdapterBase
                 "The original picture keeps its 4:3 proportions inside wider windows.", Choices: new[]{new ChoiceItem("960x720","960 x 720"),new ChoiceItem("1280x720","1280 x 720"),new ChoiceItem("1920x1080","1920 x 1080")}),
             new("display.fullscreen", "Display", "Start fullscreen", OptionKind.Boolean, OptionValue.From(false), "F11 switches fullscreen during play."),
             new("display.integer", "Display", "Integer scaling with square pixels", OptionKind.Boolean, OptionValue.From(false), "Off uses the original 4:3 screen shape. On uses whole pixel multiples."),
-            new("game.speed", "Game", "Animation speed", OptionKind.Choice, OptionValue.From("1"), "Tab switches between original speed and 2x during play.",
-                Choices: new[]{new ChoiceItem("1","Original"),new ChoiceItem("1.5","1.5x"),new ChoiceItem("2","2x")}),
+            new("game.speed", "Game", "Game speed", OptionKind.Choice, OptionValue.From("1"), "Speeds animation and music timing; voices retain their sample rate. Tab switches between 1x and 2x.",
+                Choices: new[]{new ChoiceItem("1","1x"),new ChoiceItem("1.5","1.5x"),new ChoiceItem("2","2x")}),
             new("audio.mute", "Audio", "Mute sound", OptionKind.Boolean, OptionValue.From(false), "Original FM music and digitized sound. Ctrl+M toggles mute during play.")
         }, HasSetup:true, Branding:new LauncherTheme("#11152B","#1E2444","#F2CF59","#F5F4EF","#BFC7DE"));
 
