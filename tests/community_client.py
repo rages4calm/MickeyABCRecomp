@@ -19,8 +19,8 @@ import zipfile
 
 
 def check_easy_setup(game, game_id, command, call, manifest, client_data):
-    def invoke(name, **args):
-        return command(name, id=game_id, **args)
+    def invoke(action, **args):
+        return command(action, id=game_id, **args)
 
     setup = invoke('game_setup')
     if setup['inputs_error'] or setup['status']['ready'] or not setup['rebuilds']:
@@ -147,8 +147,8 @@ def verify(client, game):
             raise RuntimeError(result['structuredContent'])
         return result['structuredContent']
 
-    def command(name, **kwargs):
-        return call('launcher_command', dict(name=name, args=kwargs))['result']
+    def command(action, **kwargs):
+        return call('launcher_command', dict(name=action, args=kwargs))['result']
 
     try:
         deadline = time.monotonic() + 75
