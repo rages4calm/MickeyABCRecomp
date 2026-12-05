@@ -41,8 +41,8 @@ internal sealed class SetupForm : Form
         source.BackColor=surface;source.ForeColor=foreground;source.BorderStyle=BorderStyle.FixedSingle;source.Margin=new(0,0,0,7);
         layout.Controls.Add(source,0,3);
         layout.Controls.Add(new Label{Text="Or drop your .7z or .zip here. No manual extraction needed.",ForeColor=muted,AutoSize=true,Margin=new(0,0,0,14)},0,4);
-        var archive=new LinkLabel{Text="Find the supported archival edition",AutoSize=true,LinkColor=accent,ActiveLinkColor=foreground,VisitedLinkColor=accent,Margin=new(0,0,0,18)};
-        archive.LinkClicked+=(_,_)=>Open("https://archive.org/details/000668-MickeysAbcADayAtTheFair");layout.Controls.Add(archive,0,5);
+        var archive=new LinkLabel{Text="Download the original game archive (Internet Archive)",AutoSize=true,LinkColor=accent,ActiveLinkColor=foreground,VisitedLinkColor=accent,Margin=new(0,0,0,18)};
+        archive.LinkClicked+=(_,_)=>Open("https://archive.org/download/000668-MickeysAbcADayAtTheFair/000668_mickeys_abc.7z");layout.Controls.Add(archive,0,5);
         status.Margin=new(0,0,0,8);layout.Controls.Add(status,0,6);progress.Margin=new(0,0,0,8);layout.Controls.Add(progress,0,7);
         log.LinkColor=accent;log.ActiveLinkColor=foreground;log.VisitedLinkColor=accent;
         log.LinkClicked+=(_,_)=>Open(GameAdapter.SetupLog);layout.Controls.Add(log,0,8);

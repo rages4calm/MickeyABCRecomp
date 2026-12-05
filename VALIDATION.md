@@ -116,6 +116,8 @@ The actual first-run Windows Form was rendered and reviewed. Automated success a
 
 A fresh extraction of the 0.1.2 candidate ZIP used an empty tool cache and the release manifest's exact preparation/start commands. It accepted the original `.7z` under a filename containing spaces, retained all 102 verified files, built the native executable and matched the shaded title's reviewed pixel hash. Repeated setup preserved the outputs. After removing the source archive, a deliberately missing indoor atlas was repaired from the retained import. Configured 1.5× speed reached the native process. The first-run form and this managed-install check cover different entry points.
 
+The [hosted Windows client check for automatic archive import](https://github.com/rages4calm/MickeyABCRecomp/actions/runs/47530459589) passed with community RecompLauncher 0.95.0-beta.1. It confirmed both `.7z` and `.zip` in the actual Easy Setup file selection, all eight settings, backup/restore, the invalid-input error, rendered Companion pages and an empty portable tool cache. The hosted check uses authored invalid input; the successful original-game import stays private on the development host.
+
 ## Publication
 
 Inspect the staged file list and run `python tools/pcrecomp/tools/audit_repo.py .` before publishing. The release packager checks paths and original file hashes and records the source commit and ZIP checksum. Players supply the shaded original game and build their native executable locally. Automated keyboard tours, picture comparisons and the owner's audio review cover different parts of the experience. An entire playthrough by a person on a physical display remains unverified.

@@ -7,7 +7,7 @@ A native Windows recompilation of the shaded DOS edition. Start at the original 
 ## Download and play
 
 1. Download the [Windows game package](https://github.com/rages4calm/MickeyABCRecomp/releases/download/v0.1.2/MickeyABCRecomp-v0.1.2-Windows-x64.zip) and use Windows’ **Extract All** to put it in a writable folder.
-2. Get **000668_mickeys_abc.7z** from the **7Z** download on the [Internet Archive listing](https://archive.org/details/000668-MickeysAbcADayAtTheFair). Leave that file as downloaded.
+2. Download the [original game archive (7Z)](https://archive.org/download/000668-MickeysAbcADayAtTheFair/000668_mickeys_abc.7z) from Internet Archive. Leave that file as downloaded. [Archival source listing](https://archive.org/details/000668-MickeysAbcADayAtTheFair).
 3. Open **Play.cmd**, press **Choose download…**, select the `.7z`, then press **Set up game**. When it finishes, press **Play**.
 
 You can also drop the download onto the setup screen. Setup automatically unpacks both disks, verifies the original files and builds the native game. First setup needs internet access for about 270 MB of verified build tools. After that, play offline. Future launches open Companion with your saved settings.
