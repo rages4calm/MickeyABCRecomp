@@ -13,3 +13,37 @@ jobs:
       name: MickeyABC-Installer
       platforms: windows
       launcher-ref: 005639c34bc2fc3096219fce2bd0a5ea13f8ac5b
+  release-checksums:
+    needs: installer
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      # The reusable installer replaces SHA256SUMS.txt with its own EXE's hash.
+      # Rebuild the list afterward so the separately uploaded player ZIP stays covered.
+      - name: Publish checksums for every release download
+        shell: bash
+        run: |
+          gh release view "$RELEASE_TAG" --json assets > release-assets.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          assets = json.loads(Path('release-assets.json').read_text())['assets']
+          lines = []
+          for asset in sorted(assets, key=lambda item: item['name']):
+              name = asset['name']
+              if not name.endswith(('.exe', '.zip')):
+                  continue
+              digest = asset.get('digest', '')
+              if len(digest) != 71 or not digest.startswith('sha256:'):
+                  raise SystemExit('Missing GitHub SHA256 digest for ' + name)
+              int(digest[7:], 16)
+              lines.append(digest[7:] + '  ' + name + '\n')
+          if not lines:
+              raise SystemExit('No release downloads found')
+          Path('SHA256SUMS.txt').write_text(''.join(lines))
+          PY
+          gh release upload "$RELEASE_TAG" SHA256SUMS.txt --clobber
