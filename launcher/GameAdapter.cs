@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Security.Cryptography;
+using System.Diagnostics;
 using Companion.Launcher.Core;
 
 public sealed class GameAdapter : JsonGameAdapterBase
@@ -23,9 +24,9 @@ public sealed class GameAdapter : JsonGameAdapterBase
         "mickey-abc", "Mickey's ABC's: A Day at the Fair",
         "Explore Mickey's house and the fair, one letter at a time. Shaded original artwork, native sound, and no code puzzle.",
         new OptionDefinition[] {
-            new("setup.source", "Game files", "Original game folder or ZIP", OptionKind.Text,
+            new("setup.source", "Game files", "Original download or game folder", OptionKind.Text,
                 OptionValue.From(Path.Combine(InstallRoot,"game_data","vga")),
-                "Use the shaded edition containing MICKPVGA.EXE. Apply this path, then run Setup to verify your files and build the game."),
+                "Accepts the original .7z download, a game ZIP or an installed folder. Archives and floppy images are unpacked automatically. Apply this path, then run Setup."),
             new("display.window", "Display", "Window size", OptionKind.Choice, OptionValue.From("1280x720"),
                 "Expanded view uses 16:9 during play. Titles retain their original proportions.", Choices: new[]{new ChoiceItem("960x720","960 x 720"),new ChoiceItem("1280x720","1280 x 720"),new ChoiceItem("1920x1080","1920 x 1080")}),
             new("display.fullscreen", "Display", "Start fullscreen", OptionKind.Boolean, OptionValue.From(false), "F11 switches fullscreen during play."),
@@ -55,7 +56,7 @@ public sealed class GameAdapter : JsonGameAdapterBase
         if(!File.Exists(Engine)||!File.Exists(Path.Combine(InstallRoot,"generated","image.bin"))
             ||!File.Exists(Path.Combine(InstallRoot,"generated","indoor-rooms.bin"))
             ||!File.Exists(Path.Combine(InstallRoot,".local","native-build.id")))
-            return new(false,"Choose your original game folder or ZIP, Apply, then run Setup.");
+            return new(false,"Select your original download or game folder to set up the game.");
         try {
             using var manifest=JsonDocument.Parse(File.ReadAllText(Path.Combine(InstallRoot,"asset-manifest.json")));
             foreach(var entry in manifest.RootElement.GetProperty("files").EnumerateObject()) {
@@ -98,11 +99,49 @@ public sealed class GameAdapter : JsonGameAdapterBase
         if(!Directory.Exists(source)&&!File.Exists(source)){
             if(source==Path.Combine(InstallRoot,"game_data","vga")&&ManagedData is string managed
                &&Directory.Exists(Path.Combine(managed,"original-vga")))source=Path.Combine(managed,"original-vga");
-            else throw new IOException("Choose an existing original game folder or ZIP, then Apply.");
+            else throw new IOException("Select the original .7z download, a game ZIP or an existing game folder.");
         }
         progress?.Report(new("Verifying your game files and preparing the native build. First setup downloads verified development tools.",null));
-        var result=await SetupProcessRunner.RunAsync(Preparation(source),token);
-        if(result.ExitCode!=0)throw new IOException("Setup could not finish. "+result.StandardError+"\n"+result.StandardOutput);
+        await RunPreparationAsync(Preparation(source),progress,token);
         progress?.Report(new("Game files verified. Ready to play.",1));
+    }
+
+    public static string SetupLog => Path.Combine(InstallRoot,".local","setup.log");
+
+    private static async Task RunPreparationAsync(LaunchPlan plan,IProgress<OperationProgress>? progress,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(Path.GetDirectoryName(SetupLog)!);
+        var info=new ProcessStartInfo(plan.Executable){WorkingDirectory=plan.WorkingDirectory,
+            UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
+        foreach(var arg in plan.Arguments)info.ArgumentList.Add(arg);
+        if(plan.Environment is not null)foreach(var (key,value) in plan.Environment)info.Environment[key]=value;
+        using var process=new Process{StartInfo=info};
+        using var log=new StreamWriter(SetupLog,false){AutoFlush=true};
+        var sync=new object();
+        string? problem=null;
+        void Line(object sender,DataReceivedEventArgs e){
+            if(e.Data is not string line)return;
+            lock(sync){
+                log.WriteLine(line);
+                if(line.StartsWith("Setup stopped:",StringComparison.Ordinal))problem??=line[14..].Trim();
+                if(line.StartsWith('[')&&line.IndexOf("] ",StringComparison.Ordinal) is int end&&end>0){
+                    var stage=line[1..end].Split('/');
+                    double? fraction=stage.Length==2&&double.TryParse(stage[0],out var n)&&double.TryParse(stage[1],out var total)&&total>0
+                        ? Math.Min(.95,n/total):null;
+                    progress?.Report(new(line[(end+2)..],fraction));
+                }else if(line.StartsWith("Downloading ",StringComparison.Ordinal)||line.StartsWith("Extracting ",StringComparison.Ordinal)){
+                    progress?.Report(new(line));
+                }
+            }
+        }
+        process.OutputDataReceived+=Line;process.ErrorDataReceived+=Line;
+        process.Start();process.BeginOutputReadLine();process.BeginErrorReadLine();
+        try { await process.WaitForExitAsync(token);process.WaitForExit(); }
+        catch(OperationCanceledException){
+            if(!process.HasExited)process.Kill(true);
+            await process.WaitForExitAsync(CancellationToken.None);process.WaitForExit();throw;
+        }
+        if(process.ExitCode!=0)throw new IOException((problem??"Setup could not finish. Check your connection, then try again.")+" See the setup log for details.");
     }
 }

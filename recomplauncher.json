@@ -6,7 +6,8 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Original shaded DOS edition containing MICKPVGA.EXE and SB15.DRV (game folder or .zip)",
+      "label": "Original game download (.7z or .zip) or installed game folder",
+      "help": "Select the complete 000668_mickeys_abc.7z archival download directly. Setup unpacks both disks automatically and verifies the shaded English edition.",
       "check": {
         "file": "MICKPVGA.EXE"
       },
@@ -17,7 +18,8 @@
         {
           "type": "file",
           "extensions": [
-            "zip"
+            "zip",
+            "7z"
           ]
         }
       ]

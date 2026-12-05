@@ -22,5 +22,5 @@ echo Play.cmd --no-launcher --widescreen --fullscreen starts the native game dir
 echo First run Setup.cmd "C:\Games\Original Mickey ABC" or use Companion's Setup.
 exit /b
 :setup
-echo Run Setup.cmd with your original game folder or ZIP first.
+echo Run Setup.cmd with your original .7z download, ZIP or game folder first.
 exit /b 1

@@ -6,7 +6,7 @@ on:
         description: Published MickeyABC release tag
         type: string
         required: true
-        default: v0.1.0
+        default: v0.1.2
       candidate:
         description: Build the checked-out source as a release candidate before testing
         type: boolean
@@ -23,6 +23,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           submodules: recursive
+      - name: Check archive decoding and failed-import recovery
+        shell: pwsh
+        run: python tests/original_media.py
       - name: Fetch the public release and a pinned community client
         shell: pwsh
         env:

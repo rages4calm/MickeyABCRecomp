@@ -1,41 +1,39 @@
-"""Validate and transactionally import a folder/ZIP containing the shaded edition."""
+"""Validate and transactionally import installed files or original archival disks."""
 from pathlib import Path
 import argparse
 import hashlib
 import json
 import os
 import shutil
+import sys
 import uuid
 import zipfile
 ROOT=Path(__file__).resolve().parents[1]
+# The portable embedded Python deliberately excludes the script folder from sys.path.
+sys.path.insert(0,str(ROOT/'tools'))
+from original_media import read_source
 def validate(directory):
+    names=json.loads((ROOT/'asset-manifest.json').read_text())['files']
+    return validate_files(read_source(directory,names),names)
+
+def validate_installed(directory):
     manifest=json.loads((ROOT/'asset-manifest.json').read_text())
-    if Path(directory).is_file() and zipfile.is_zipfile(directory):
-        with zipfile.ZipFile(directory) as archive:
-            entries=zip_entries(archive,manifest['files'])
-            return [f'Missing or different edition: {name}' for name,meta in manifest['files'].items()
-                    if name not in entries or entries[name].file_size!=meta['size']
-                    or hashlib.sha256(archive.read(entries[name])).hexdigest()!=meta['sha256']]
     errors=[]
     for name,expected in manifest['files'].items():
         path=Path(directory)/name
         if not path.is_file():errors.append(f'Missing {name}')
         elif path.stat().st_size!=expected['size'] or hashlib.sha256(path.read_bytes()).hexdigest()!=expected['sha256']:errors.append(f'Different edition or damaged file: {name}')
     return errors
-def zip_entries(archive,names):
-    entries={}
-    for item in archive.infolist():
-        name=Path(item.filename.replace('\\','/')).name.upper()
-        if not item.is_dir() and name in names:
-            if name in entries:raise ValueError(f'ZIP has ambiguous duplicate {name}; choose one extracted game folder')
-            entries[name]=item
-    return entries
+def validate_files(files,names):
+    return [f'Missing or different edition: {name}' for name,meta in names.items()
+            if name not in files or len(files[name])!=meta['size']
+            or hashlib.sha256(files[name]).hexdigest()!=meta['sha256']]
 
 def import_game(source,target=None):
     source=Path(source).resolve()
     target=(target or ROOT/'game_data/vga').resolve()
     if source==target:
-        errors=validate(source)
+        errors=validate_installed(source)
         if errors:raise ValueError('\n'.join(errors))
         return target
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -43,19 +41,11 @@ def import_game(source,target=None):
     stage.mkdir(parents=True)
     names=json.loads((ROOT/'asset-manifest.json').read_text())['files']
     try:
-        if source.is_file() and zipfile.is_zipfile(source):
-            with zipfile.ZipFile(source) as archive:
-                for name,item in zip_entries(archive,names).items():
-                    if item.file_size!=names[name]['size']:raise ValueError(f'Different edition or damaged file: {name}')
-                    (stage/name).write_bytes(archive.read(item))
-        elif source.is_dir():
-            entries={p.name.upper():p for p in source.iterdir() if p.is_file()}
-            for name in names:
-                if name in entries:shutil.copyfile(entries[name],stage/name)
-        else:raise ValueError('Choose the original game folder or its ZIP archive')
-        errors=validate(stage)
-        if errors:raise ValueError('This needs the shaded VGA package containing MICKPVGA.EXE, not MICKEY.EXE.\n'+'\n'.join(errors[:12]))
-        if target.is_dir() and not validate(target):return target
+        files=read_source(source,names)
+        errors=validate_files(files,names)
+        if errors:raise ValueError('This needs the complete shaded DOS edition containing MICKPVGA.EXE and SB15.DRV.\n'+'\n'.join(errors[:12]))
+        for name,raw in files.items():(stage/name).write_bytes(raw)
+        if target.is_dir() and not validate_installed(target):return target
         backup=None
         if target.exists():
             backup=target.parent/('.mickey-backup-'+uuid.uuid4().hex)
@@ -83,9 +73,9 @@ def main():
                 if not data:raise ValueError('Managed data directory is missing')
                 target=Path(data)/'original-vga'
             print('Imported verified game files to',import_game(a.source,target))
-    except (ValueError,zipfile.BadZipFile) as e:
+    except (ValueError,zipfile.BadZipFile,RuntimeError,UnicodeError) as e:
         print(f'Setup stopped: {e}')
-        reason='Choose the complete shaded DOS game folder or .zip containing MICKPVGA.EXE and SB15.DRV.'
+        reason='Select the complete original .7z download, a game ZIP or the shaded DOS folder containing MICKPVGA.EXE and SB15.DRV.'
         if os.environ.get('RECOMPLAUNCHER')=='1':print('wrong-input game '+reason)
         else:print(reason)
         return 1

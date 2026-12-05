@@ -25,7 +25,7 @@ def check_easy_setup(game, game_id, command, call, manifest, client_data):
     setup = invoke('game_setup')
     if setup['inputs_error'] or setup['status']['ready'] or not setup['rebuilds']:
         raise RuntimeError(f'Unexpected fresh Easy Setup state: {setup}')
-    if setup['kind'] != 'iso_or_folder' or 'zip' not in setup['copy_extensions']:
+    if setup['kind'] != 'iso_or_folder' or not {'zip','7z'}.issubset(setup['copy_extensions']):
         raise RuntimeError(f'Wrong file picker formats: {setup}')
     settings = manifest['settings']
     if {item['id'] for item in settings} != {item['id'] for item in setup['settings']}:

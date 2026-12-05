@@ -8,13 +8,30 @@ internal static class Program
     {
         try {
             var adapter=new GameAdapter();
-            if(args.Length==0||args[0]=="--smoke-test"){
+            if(args.Length==0||args[0]=="--import"){
+                Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                var profile=adapter.Profiles.Single();
+                if(args.Length>0||!adapter.CheckReady(profile,adapter.ReadSettings(profile).Values).Ready){
+                    using var setup=new SetupForm(adapter);
+                    if(setup.ShowDialog()!=DialogResult.OK)return 0;
+                    return DirectRun.Run(adapter.BuildLaunchPlan(profile,adapter.ReadSettings(profile).Values,false));
+                }
                 Application.Idle += SetWindowIcon;
-                return CompanionApplication.Run(adapter,args);
+                using var companion=new LauncherForm(new LauncherController(adapter));
+                Application.Run(companion);
+                return 0;
+            }
+            if(args[0]=="--smoke-test"){
+                var result=CompanionApplication.Run(adapter,args);
+                if(result==0&&args.Length>1)SetupForm.RenderSmokeTest(adapter,args[1]);
+                return result;
             }
             if(args[0]=="--help"){
                 Console.WriteLine("Open with no arguments for Companion.\n"+
-                    "--prepare [--source FOLDER_OR_ZIP]   Verify originals and build locally.\n"+
+                    "--import                            Choose a download or folder and set up.\n"+
+                    "--prepare [--source FILE_OR_FOLDER]  Unpack originals and build locally.\n"+
                     "--no-launcher [native options]       Start the game with saved settings.\n"+
                     "Game/MickeyABC.exe --help            List native options.");
                 return 0;
@@ -24,7 +41,7 @@ internal static class Program
                     ["--prepare"]=>null,
                     ["--prepare","--source",var path] when path.Length>0=>path,
                     ["--prepare",var value] when value.StartsWith("--source=",StringComparison.Ordinal) && value.Length>9=>value[9..],
-                    _=>throw new ArgumentException("Usage: --prepare [--source FOLDER_OR_ZIP]")
+                    _=>throw new ArgumentException("Usage: --prepare [--source FILE_OR_FOLDER]")
                 };
                 Console.WriteLine("progress 0.02 Checking original files and local build");
                 var code=DirectRun.Run(GameAdapter.Preparation(source));
@@ -35,7 +52,7 @@ internal static class Program
                 var profile=adapter.Profiles.Single();
                 var values=adapter.ReadSettings(profile).Values;
                 var ready=adapter.CheckReady(profile,values);
-                if(!ready.Ready)throw new IOException(ready.Summary+" For direct setup, use --prepare --source FOLDER_OR_ZIP.");
+                if(!ready.Ready)throw new IOException(ready.Summary+" For direct setup, use --prepare --source FILE_OR_FOLDER.");
                 var plan=adapter.BuildLaunchPlan(profile,values,false);
                 return DirectRun.Run(plan with { Arguments=plan.Arguments.Concat(args.Skip(1)).ToArray() });
             }

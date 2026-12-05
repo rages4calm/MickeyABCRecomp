@@ -100,6 +100,22 @@ A disposable hosted Windows runner independently exercised community RecompLaunc
 
 The public version 0.1.0 Windows ZIP is 53,824,791 bytes. Its SHA-256 is `8c6eaa001ff56d6f4fe5fa7800d647eb51da2291f0aebc06e1bdf7c05ccc8f65`. An anonymous download matched the locally tested archive. A fresh extraction built the game from the original folder and passed all nine native suites and 96 compiled-block comparisons. The raw executable, Play.cmd and managed CLI all produced the reviewed title from a different working folder. [Release and checksums](https://github.com/rages4calm/MickeyABCRecomp/releases/tag/v0.1.0)
 
+## Automatic archival import (0.1.2)
+
+Version 0.1.2 changes setup and the launcher's first-run flow. Its native gameplay code is unchanged. Tests ran silently with dummy audio/video, with Windows Forms isolated through `tools/hidden_run.py`.
+
+The supported Internet Archive `000668_mickeys_abc.7z` was imported directly, without running its DOS installer or installing 7-Zip. All 102 decoded files match the manifest and the files produced by an independent run of the original two-disk installer. A ZIP of both floppy images, an installed-game ZIP, and a folder of the images also passed the importer. Five authored parser regression tests cover the reference DCL stream, truncated input and output limits, FAT12 chains, incomplete installer containers, duplicate archive names, oversized entries, archive path handling and preservation of existing files after a rejected import.
+
+```powershell
+python tests/original_media.py
+```
+
+For the optional private comparison, add `--archive PATH_TO_7Z --installed PATH_TO_ORIGINAL_DOS_INSTALL`. Original bytes are not test fixtures and are never sent to the hosted runner.
+
+The actual first-run Windows Form was rendered and reviewed. Automated success and invalid-ZIP runs exercised its setup button, preserved an existing music-volume preference and verified the Play/error states and setup-log link. The successful form used the portable embedded Python, catching and fixing its isolated module-search-path requirement. These are real Forms tests on an invisible desktop, rather than screenshots of a substitute interface.
+
+A fresh extraction of the 0.1.2 candidate ZIP used an empty tool cache and the release manifest's exact preparation/start commands. It accepted the original `.7z` under a filename containing spaces, retained all 102 verified files, built the native executable and matched the shaded title's reviewed pixel hash. Repeated setup preserved the outputs. After removing the source archive, a deliberately missing indoor atlas was repaired from the retained import. Configured 1.5× speed reached the native process. The first-run form and this managed-install check cover different entry points.
+
 ## Publication
 
 Inspect the staged file list and run `python tools/pcrecomp/tools/audit_repo.py .` before publishing. The release packager checks paths and original file hashes and records the source commit and ZIP checksum. Players supply the shaded original game and build their native executable locally. Automated keyboard tours, picture comparisons and the owner's audio review cover different parts of the experience. An entire playthrough by a person on a physical display remains unverified.

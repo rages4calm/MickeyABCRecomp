@@ -32,7 +32,7 @@ def verify(package, originals, out):
     media = out/'Player media'
     media.mkdir()
     if originals.is_file():
-        source = media/'My original game.zip'
+        source = media/('My original game'+originals.suffix)
         shutil.copyfile(originals, source)
     else:
         source = media/'My original game folder'
