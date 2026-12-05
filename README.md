@@ -10,9 +10,31 @@ A native Windows recompilation of the shaded DOS edition. Start at the original 
 2. Open **Play.cmd**. On Companion’s **Game files** page, choose the folder or ZIP from your original copy, then press **Apply**.
 3. Press **Setup**. When it finishes, press **Play**. Future launches use the installed game.
 
-**Which original files do I need?** Use the English DOS edition with the shaded artwork. Its game folder contains **MICKPVGA.EXE** and **SB15.DRV**. Supply the whole folder or a ZIP containing it. Setup checks all 102 files and identifies an incompatible edition before replacing an import. The 16-color release with only **MICKEY.EXE** uses different artwork. [Edition identification and packaging](https://www.myabandonware.com/game/mickey-s-abc-s-a-day-at-the-fair-3dr)
+**Which original files do I need?** Use the English DOS edition with the shaded artwork. Its game folder contains **MICKPVGA.EXE** and **SB15.DRV**. Supply the whole folder or a ZIP containing it. Setup checks all 102 files and identifies an incompatible edition before replacing an import. The 16-color release with only **MICKEY.EXE** uses different artwork. If you have floppy images rather than an installed folder, follow [Preparing the archival disk images](#preparing-the-archival-disk-images) below.
 
 The release includes Companion and the build sources. It builds the game from your own files on your PC. First setup needs internet access for about 270 MB of checksum-verified tools. A release install works without Git or a system compiler. After setup you can play offline.
+
+## Preparing the archival disk images
+
+The Internet Archive item [Mickey’s ABC: A Day at the Fair IBM PC Floppy Image](https://archive.org/details/000668-MickeysAbcADayAtTheFair), contributed by goodolddays.net, preserves the supported two-disk English edition. Its **7Z** download is named **000668_mickeys_abc.7z**. The files unpacked from these disks match all 102 files checked by this project. This is an archival reference; the listing does not state a redistribution license for the original game.
+
+The download contains disk images, so it needs one preparation step before Companion can import it. If you already have the complete installed game folder, skip this section. [7-Zip](https://www.7-zip.org/) extracts the archive, and [DOSBox Staging](https://www.dosbox-staging.org/) runs the original disk installer. DOSBox is only needed to prepare these disks; the recompilation runs natively afterward.
+
+1. Download the item’s **7Z** file and extract it with 7-Zip. Inside `000668_mickeys_abc` you will find **disk1.img** and **disk2.img**.
+2. Create a writable folder such as `C:\MickeyABC-Import`, with two subfolders: `disks` and `drive_c`. Put both `.img` files in `disks`. Leave `drive_c` empty for the installation.
+3. Open **DOSBox Staging 0.83 or newer** and enter these commands. Replace the paths if you used another location:
+
+   ```text
+   mount c "C:\MickeyABC-Import\drive_c"
+   mount a "C:\MickeyABC-Import\disks\disk1.img" "C:\MickeyABC-Import\disks\disk2.img" -t floppy
+   a:
+   install
+   ```
+
+4. Press **Enter** at the welcome screen. On the **Setup** screen, keep **Graphics Mode: VGA** and **Sound: Sound Blaster**, then choose **Install with the above configuration**. Select drive **C** and accept the default **C:\MICKABC** destination. When asked for disk 2, press **Ctrl+F4** to switch the mounted floppy, then **Enter**. Wait for **Installation Complete**, press **Enter**, then close DOSBox Staging.
+5. In Windows, open `C:\MickeyABC-Import\drive_c\MICKABC`. The completed folder must include **MICKPVGA.EXE**, **SB15.DRV**, and the game’s other data files. Select this **whole folder** in Companion’s **Game files** page, press **Apply**, then **Setup** and **Play**. You can also ZIP the installed folder and import that ZIP. In RecompLauncher, select the same folder or ZIP in **Easy Setup**.
+
+Import the installed game, rather than the `.7z`, the `.img` files or their `DISK1.CN_` / `DISK2.CN_` containers. Copying the compressed containers into a folder or renaming them to ZIP will not unpack the game. If setup reports missing files, confirm that the original installer finished both disks and that you selected its destination folder. If it reports different checksums, use the supported edition rather than mixing files from different releases. See the [DOSBox Staging storage guide](https://www.dosbox-staging.org/0.83/manual/using-dosbox-staging/storage/) for mounting and swapping disk images.
 
 ## Play without a launcher
 
@@ -42,7 +64,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\setup.ps1 -Game "D:\
 | `--fullscreen`, `--windowed`, `--window 1280x720` | Set the starting display mode and window size |
 | `--fast-transitions`, `--slow-transitions` | Shorter camera moves or original transition timing |
 | `--speed 1` | Set animation and music speed, from 0.5 to 4. Voices keep their original playback rate |
-| `--music-volume 0|25|50|75|100` | Set FM music independently of recorded speech and effects. Choose one number |
+| `--music-volume 50` | Set FM music independently of recorded speech and effects. Allowed levels: 0, 25, 50, 75 or 100 |
 | `--mute`, `--sound` | Toggle all audio |
 | `--integer`, `--fractional` | Whole square pixels or a fitted picture with the DOS display proportions |
 
@@ -50,18 +72,17 @@ Direct native launches use game defaults plus the options you pass. To reuse **s
 
 ## RecompLauncher and the PC catalog
 
-The game was submitted to the **RecompLauncher PC catalog** on December 4, 2026. The submission includes its icon, native gameplay screenshots, verified Easy Setup and all eight settings. Catalog review is pending. [RecompLauncher PC catalog](https://recomplauncher.com/all)
+The game is available in the [RecompLauncher PC catalog](https://recomplauncher.com/game/mickeyabcrecomp), with its icon, native gameplay screenshots, Easy Setup and all eight settings. [Download RecompLauncher for Windows](https://recomplauncher.com/get).
 
-To play in the Windows launcher now:
+To install from the catalog:
 
-1. Download the Windows ZIP from [Releases](https://github.com/rages4calm/MickeyABCRecomp/releases/latest) and extract it.
-2. In RecompLauncher, open **Settings → Developers**, enable **Developer tools**, select **Add a build**, and choose the extracted folder containing `recomplauncher.json`.
-3. Open Mickey’s game page, choose your original folder or ZIP in **Easy Setup**, and press **Set Up**.
-4. Press **Play**. After the catalog listing is approved, players can install from its catalog page.
+1. Open the [Mickey’s ABC’s catalog page](https://recomplauncher.com/game/mickeyabcrecomp) and use its RecompLauncher install control to open the Windows launcher and install the game.
+2. Open Mickey’s game page in your Library. Choose your complete installed original folder or ZIP in **Easy Setup**, and press **Set Up**. For archived floppy images, [prepare the installed folder first](#preparing-the-archival-disk-images).
+3. Press **Play** to start Mickey directly.
 
-Companion remains available through **Play.cmd** in the installation folder. [Download RecompLauncher for Windows](https://recomplauncher.com/get)
+For a manually downloaded release, extract the Windows ZIP from [Releases](https://github.com/rages4calm/MickeyABCRecomp/releases/latest), then open **Settings → Developers** in RecompLauncher, enable **Developer tools**, select **Add a build**, and choose the folder containing `recomplauncher.json`. A build added this way is local; add the newly extracted release folder when changing versions.
 
-On the game page, select your original folder or ZIP in **Easy Setup** and run setup. **Play** starts Mickey directly. RecompLauncher and Companion share eight settings for this managed installation. RecompLauncher can back up preferences and F12 screenshots. Its retained, verified copy of your game files can rebuild the game after an update. [Launcher instructions](launcher/README.md) · [Official RecompLauncher SDK](https://recomplauncher.com/pc/sdk)
+Companion remains available through **Play.cmd** in the installation folder. RecompLauncher and Companion share eight settings for this managed installation. RecompLauncher can back up preferences and F12 screenshots. Its retained, verified copy of your game files can rebuild the game after an update. [Launcher instructions](launcher/README.md) · [Official RecompLauncher SDK](https://recomplauncher.com/pc/sdk)
 
 The separate **MickeyABC-Installer-windows-x64.exe** on the release page uses sp00nznet’s installer. Select an extracted original game folder, choose **Build**, then **Play** to open Companion. [sp00nznet recomp-launcher](https://github.com/sp00nznet/recomp-launcher)
 
