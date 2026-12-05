@@ -2,7 +2,7 @@
 
 A native Windows recompilation of the shaded DOS edition. Start at the original title screen, choose uppercase or lowercase, and explore Mickey’s house and the fair with the keyboard. The game uses the original artwork, recorded voices and FM music. [Original visual reference](https://www.youtube.com/watch?v=b_kUSpgKZn0) · [pcrecomp](https://github.com/sp00nznet/pcrecomp)
 
-[Watch the native PC trailer on YouTube](https://youtu.be/aQtA3Hs_kyw)
+[Watch the native PC trailer on YouTube](https://youtu.be/W_qVurVT5i4)
 
 ## Download and play
 
