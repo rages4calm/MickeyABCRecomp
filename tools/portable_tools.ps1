@@ -51,6 +51,12 @@ function Get-PortableTool([string]$name) {
         $lock.Dispose()
     }
 }
+function Get-DotnetSdk {
+    $dotnetTool=Get-Command dotnet -ErrorAction SilentlyContinue
+    # A PC with only the .NET runtime also has a dotnet command, but it prints no version.
+    if($dotnetTool -and "$(& $dotnetTool.Source --version)" -match '^\d{2,}\.'){return $dotnetTool.Source}
+    return Get-PortableTool 'dotnet'
+}
 function Get-ArchiveDigest([string]$path,[string]$algorithm) {
     $hash=[Security.Cryptography.HashAlgorithm]::Create($algorithm)
     $stream=[IO.File]::OpenRead($path)
