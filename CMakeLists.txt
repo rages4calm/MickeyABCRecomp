@@ -58,3 +58,8 @@ add_executable(keyboard_boundary_selftest tests/keyboard_boundary_test.c src/rec
   src/recomp/ega.c src/recomp/hal/input.c src/recomp/hal/video.c src/recomp/hal/timer.c)
 target_include_directories(keyboard_boundary_selftest PRIVATE src src/recomp)
 add_test(NAME alphabet_input_during_idle_drain COMMAND keyboard_boundary_selftest)
+if(WIN32)
+  add_executable(utf8_path_selftest tests/utf8_path_test.c src/windows/app.rc)
+  target_include_directories(utf8_path_selftest PRIVATE src/windows)
+  add_test(NAME folders_with_accented_letters COMMAND utf8_path_selftest)
+endif()
