@@ -65,9 +65,7 @@ try {
     Run-Step $pythonTool @('tools/build_stamp.py','--write')
     if(!$SkipLauncher){
         Write-Stage 6 '0.90' 'Preparing your Companion launcher'
-        $dotnetTool=Get-Command dotnet -ErrorAction SilentlyContinue
-        if(!$dotnetTool -or [int]((& $dotnetTool.Source --version).Split('.')[0]) -lt 10){$dotnetPath=Get-PortableTool 'dotnet'}else{$dotnetPath=$dotnetTool.Source}
-        Run-Step $dotnetPath @('publish','launcher/Game.Companion.csproj','-c','Release','-r','win-x64','--self-contained','true','-o','Companion')
+        Run-Step (Get-DotnetSdk) @('publish','launcher/Game.Companion.csproj','-c','Release','-r','win-x64','--self-contained','true','-o','Companion')
     }
     Write-Stage 7 '1' 'Ready to play'
     Write-Host 'Open Play.cmd. Original game files stay on this computer.'
