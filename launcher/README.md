@@ -5,7 +5,7 @@
 1. Install [RecompLauncher for Windows](https://recomplauncher.com/get).
 2. Open the [Mickey’s ABC’s PC catalog page](https://recomplauncher.com/game/mickeyabcrecomp) and use its RecompLauncher install control to install the game.
 3. Open Mickey’s ABC’s in your Library. In **Easy Setup**, select the original **000668_mickeys_abc.7z** download directly (a game ZIP or complete installed folder also works), then run **Set Up**. The game verifies 102 files, builds the native executable and retains the verified originals locally for updates. It automatically unpacks the archived disks. [Supported archival download](../README.md#original-game-download).
-4. Press **Play** to start the game directly. The game page offers the same picture, fullscreen, scaling, scrolling, speed, music and mute settings as Companion. For the standalone Companion interface, use **Play.cmd**.
+4. Press **Play** to open Companion, then **Play** there to start the game. All settings are in Companion, and it keeps the preferences you already had.
 
 The community client backs up settings and screenshots. The verified game files and compiled build stay in the game installation. When an update needs a different build, Easy Setup can reuse the retained originals.
 

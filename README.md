@@ -67,17 +67,17 @@ Direct native launches use game defaults plus the options you pass. To reuse **s
 
 ## RecompLauncher and the PC catalog
 
-The game is available in the [RecompLauncher PC catalog](https://recomplauncher.com/game/mickeyabcrecomp), with its icon, native gameplay screenshots, Easy Setup and all eight settings. [Download RecompLauncher for Windows](https://recomplauncher.com/get).
+The game is available in the [RecompLauncher PC catalog](https://recomplauncher.com/game/mickeyabcrecomp), with its icon, native gameplay screenshots and Easy Setup. [Download RecompLauncher for Windows](https://recomplauncher.com/get).
 
 To install from the catalog:
 
 1. Open the [Mickey’s ABC’s catalog page](https://recomplauncher.com/game/mickeyabcrecomp) and use its RecompLauncher install control to open the Windows launcher and install the game.
 2. Open Mickey’s game page in your Library. Select your original `.7z` download in **Easy Setup**, and press **Set Up**. ZIPs and complete installed game folders also work; disk images inside archives are unpacked automatically.
-3. Press **Play** to start Mickey directly.
+3. Press **Play** to open Companion, then **Play** there to start Mickey.
 
 For a manually downloaded release, extract the Windows ZIP from [Releases](https://github.com/rages4calm/MickeyABCRecomp/releases/latest), then open **Settings → Developers** in RecompLauncher, enable **Developer tools**, select **Add a build**, and choose the folder containing `recomplauncher.json`. A build added this way is local; add the newly extracted release folder when changing versions.
 
-Companion remains available through **Play.cmd** in the installation folder. RecompLauncher and Companion share eight settings for this managed installation. RecompLauncher can back up preferences and F12 screenshots. Its retained, verified copy of your game files can rebuild the game after an update. [Launcher instructions](launcher/README.md) · [Official RecompLauncher SDK](https://recomplauncher.com/pc/sdk)
+All settings are in Companion, which keeps the preferences you already had. **Play.cmd** in the installation folder opens it too. RecompLauncher can back up preferences and F12 screenshots. Its retained, verified copy of your game files can rebuild the game after an update. [Launcher instructions](launcher/README.md) · [Official RecompLauncher SDK](https://recomplauncher.com/pc/sdk)
 
 <details>
 <summary>Alternative installer for an already installed original copy</summary>

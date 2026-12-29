@@ -118,6 +118,10 @@ A fresh extraction of the 0.1.2 candidate ZIP used an empty tool cache and the r
 
 The [hosted Windows client check for automatic archive import](https://github.com/rages4calm/MickeyABCRecomp/actions/runs/47530459589) passed with community RecompLauncher 0.95.0-beta.1. It confirmed both `.7z` and `.zip` in the actual Easy Setup file selection, all eight settings, backup/restore, the invalid-input error, rendered Companion pages and an empty portable tool cache. The hosted check uses authored invalid input; the successful original-game import stays private on the development host.
 
+## RecompLauncher opens Companion
+
+The release manifest's start command now opens Companion instead of the game, and its separate settings list is gone. On an invisible desktop with silent drivers, the manifest's program and arguments opened Companion's window with `RECOMPLAUNCHER=1`. Pressing its real Play button started the game with existing preferences in the client's `{data}` folder, and the preferences file stayed byte-for-byte the same. The RecompLauncher client itself was not run for this change, and earlier sections describe the previous direct launch.
+
 ## Publication
 
 Inspect the staged file list and run `python tools/pcrecomp/tools/audit_repo.py .` before publishing. The release packager checks paths and original file hashes and records the source commit and ZIP checksum. Players supply the shaded original game and build their native executable locally. Automated keyboard tours, picture comparisons and the owner's audio review cover different parts of the experience. An entire playthrough by a person on a physical display remains unverified.

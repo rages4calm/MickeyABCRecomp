@@ -27,20 +27,11 @@ def check_easy_setup(game, game_id, command, call, manifest, client_data):
         raise RuntimeError(f'Unexpected fresh Easy Setup state: {setup}')
     if setup['kind'] != 'iso_or_folder' or not {'zip','7z'}.issubset(setup['copy_extensions']):
         raise RuntimeError(f'Wrong file picker formats: {setup}')
-    settings = manifest['settings']
-    if {item['id'] for item in settings} != {item['id'] for item in setup['settings']}:
-        raise RuntimeError('Game-page controls do not match the release manifest.')
+    if setup.get('settings') or 'settings' in manifest or manifest['start']['args']:
+        raise RuntimeError('Play must open Companion, which owns every setting.')
     prefs = game / 'recompdata/companion/mickey-abc/vga-1992-en/original/unseeded/settings.json'
     prefs.parent.mkdir(parents=True, exist_ok=True)
     prefs.write_text(json.dumps({'qa.unrelated': 'keep'}))
-    expected = {'qa.unrelated': 'keep'}
-    for item in settings:
-        choice = len(item['choices'])-1
-        invoke('set_game_setting', setting=item['id'], choice=choice)
-        for key, value in item['choices'][choice]['set'].items():
-            expected[key] = json.loads(value)
-    if json.loads(prefs.read_text(encoding='utf-8-sig')) != expected:
-        raise RuntimeError('Game-page settings did not preserve Companion JSON values and types.')
 
     shots = game / 'work/screenshots'
     shots.mkdir(parents=True, exist_ok=True)
@@ -93,7 +84,7 @@ def check_easy_setup(game, game_id, command, call, manifest, client_data):
                     raise RuntimeError(f'Could not confirm the actual importer rejected the ZIP: {setup_output[-1400:]}')
                 if 'WRONG_INPUT|game|' not in progress['text'] or 'MICKPVGA.EXE' not in progress['text']:
                     raise RuntimeError(f'The Easy Setup error did not identify the correct edition: {progress}')
-                return dict(settings=len(settings), backedUp=2, restored=restored,
+                return dict(backedUp=2, restored=restored,
                             prepareRejected=progress['text'], launchWithoutOriginal=False)
         time.sleep(0.5)
     raise RuntimeError('Client did not report the result of preparation.')
